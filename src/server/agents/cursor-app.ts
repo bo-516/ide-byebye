@@ -1,51 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { assertPathInsideRoot } from '../security.js';
-import { renderRequestMarkdown } from './file.js';
+import { writeHandoffPromptFile } from './launch-files.js';
 import { openTarget } from './opener.js';
-import { buildCursorAppDeepLink, buildCursorAppFilePrompt, resolveCursorAppWorkspace } from './cursor-app-deeplink.js';
+import { buildCursorAppDeepLink, buildCursorAppFilePrompt, resolveCursorAppRouting } from './cursor-app-deeplink.js';
+import { prepareWorkspacePrompt, type WorkspacePromptContext } from './workspace-prompt.js';
 
 /** Cursor prompt text validator budget; too high can let Cursor reject oversized prompts. */
 const DEFAULT_PROMPT_URL_LIMIT = 10000;
 export { buildCursorAppDeepLink, buildCursorAppFilePrompt, resolveCursorAppWorkspace } from './cursor-app-deeplink.js';
-
-/**
- * Build a filesystem-safe timestamp fragment for Cursor prompt handoff files.
- *
- * Boundary: `date` must expose `toISOString()`. Passing a non-Date-like value throws before any handoff file is named.
- *
- * @param {Date} date Date used to stamp the prompt file name.
- * @returns {string} ISO-like timestamp with colon characters replaced.
- */
-function fileStamp(date: Date) {
-    return date.toISOString().replace(/:/g, '-').replace(/\..+$/, '');
-}
-
-/**
- * Write a full prompt handoff file under the inspector output directory.
- *
- * Boundary: the target `requests` directory must stay inside the trusted project root. Outside paths throw before any
- * file is created.
- *
- * @param {Record<string, unknown>} request Normalized intent request.
- * @param {{ outputDir: string, projectRoot: string, prompt: string }} context Agent context used for storage and rendering.
- * @returns {string} Absolute path to the written prompt file.
- */
-function writePromptFile(request: {
-    id: string,
-    createdAt: string,
-    agent: string,
-    applyMode: string,
-    pageUrl: string,
-    selection: { file: string, line: number, column: number },
-}, context: { outputDir: string, projectRoot: string, prompt: string }) {
-    const requestsDir = path.join(context.outputDir, 'requests');
-    assertPathInsideRoot(requestsDir, context.projectRoot);
-    fs.mkdirSync(requestsDir, { recursive: true });
-    const target = path.join(requestsDir, `${fileStamp(new Date(request.createdAt))}-${request.id}.md`);
-    fs.writeFileSync(target, renderRequestMarkdown(request, context.prompt), 'utf8');
-    return target;
-}
 
 /**
  * Decide whether Cursor should receive prompt text directly or through a file.
@@ -83,27 +43,33 @@ export function createCursorAppAdapter(config: Record<string, unknown> = {}) {
         async isAvailable() {
             return { available: true };
         },
-        async send(request: {
+        /**
+         * Open the workspace with a direct prompt or a pointer to its saved copy.
+         * @param request Validated selection, intent and metadata required to persist a file handoff.
+         * @param context Rendered inspector prompt and trusted output root. Missing paths prevent file handoff.
+         * @returns The opener result, with the saved path when file mode was selected.
+         */
+        async send(request: Parameters<typeof prepareWorkspacePrompt>[0] & {
             id: string,
             createdAt: string,
             agent: string,
             applyMode: string,
             pageUrl: string,
             selection: { file: string, line: number, column: number },
-        }, context: {
+        }, context: WorkspacePromptContext & {
             emit: (event: { type: string, text?: string }) => void,
-            prompt: string,
             outputDir: string,
-            projectRoot: string,
         }) {
             const events = [{ type: 'started', text: 'Opening Cursor' }];
             context.emit(events[0]);
             try {
-                let prompt = context.prompt;
+                const routing = resolveCursorAppRouting(config, context);
+                const prepared = prepareWorkspacePrompt(request, context, routing.directory);
+                let prompt = prepared.prompt;
                 let writtenPromptPath;
                 if (shouldWritePromptFile(config, prompt)) {
-                    writtenPromptPath = writePromptFile(request, context);
-                    prompt = buildCursorAppFilePrompt(request, writtenPromptPath);
+                    writtenPromptPath = writeHandoffPromptFile(request, { ...context, prompt });
+                    prompt = buildCursorAppFilePrompt(prepared.request, writtenPromptPath, context.promptPathStyles);
                     const event = { type: 'file-change', text: `Wrote ${writtenPromptPath}` };
                     events.push(event);
                     context.emit(event);
@@ -114,7 +80,7 @@ export function createCursorAppAdapter(config: Record<string, unknown> = {}) {
                     authority: config.authority as string | undefined,
                     route: config.route as string | undefined,
                     prompt,
-                    workspace: resolveCursorAppWorkspace(config, context),
+                    workspace: routing.workspace,
                     mode,
                 });
                 await openTarget(config, url);

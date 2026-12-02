@@ -4,7 +4,7 @@ import { createEditorCaret } from './dialog-editor-caret.js';
 import { renderPinnedRow } from './dialog-render-chain.js';
 import { t } from '../lib/i18n.js';
 import { pickClipboardImages } from '../screenshot/pasted-image-rules.js';
-import { appendEditorTokens, serializeEditorNode } from './dialog-editor-serialize.js';
+import { appendEditorTokens, serializeEditorTokens } from './dialog-editor-serialize.js';
 import type { EditorSelection, EditorToken } from './dialog-editor-serialize.js';
 
 export { displayMentionLabel } from './dialog-editor-mention.js';
@@ -266,30 +266,12 @@ export function createDialogEditor(options: {
         },
 
         /**
-         * serialize(): export the editor content into the payload's { intent, references }.
-         * Purpose: intent = text + inline `@path #range` (the primary is excluded; the server pins it from the selection);
-         * references = the selection list in appearance order (needed for claude-app file attachments and codex-app
-         * markdown links).
-         * Boundary: collapses extra spaces and trims per line; the primary is not inside the contenteditable and is thus
-         * naturally excluded.
-         *
-         * @returns {{ intent: string, references: Array<Record<string, unknown>> }}
+         * Export the intent text together with the exact locations of supplementary chips.
+         * Boundary: the pinned primary stays outside the editor. Text typed manually stays distinguishable from chips.
+         * @returns Normalized intent, supplementary selections and their UTF-16 offsets, empty for an unmounted editor.
          */
         serialize() {
-            const refs: EditorSelection[] = [];
-            if (!caret.editorEl)
-                return { intent: '', references: refs };
-            let text = '';
-            for (const child of caret.editorEl.childNodes)
-                text += serializeEditorNode(child, refs, selections);
-            const intent = text
-                .replace(/[ \t]+/g, ' ')
-                .split('\n')
-                .map((line) => line.trim())
-                .join('\n')
-                .replace(/\n{3,}/g, '\n\n')
-                .trim();
-            return { intent, references: refs };
+            return serializeEditorTokens(this.exportContent());
         },
 
         /**

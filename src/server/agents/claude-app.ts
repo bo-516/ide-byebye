@@ -1,15 +1,11 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { assertPathInsideRoot } from '../security.js';
-import { renderRequestMarkdown } from './file.js';
+import { writeHandoffPromptFile } from './launch-files.js';
 import { buildClaudeAppFilePrompt, buildClaudeAppWorktreePrompt, findClaudeAppWorktreeRedirect } from './claude-app-worktree.js';
 import { openTarget } from './opener.js';
 import type { buildPromptReferenceLines } from '../prompt.js';
+import type { WorkspacePromptContext } from './workspace-prompt.js';
 const DEFAULT_SCHEME = 'claude';
 const DEFAULT_ROUTE = 'code';
-function fileStamp(date: Date) {
-    return date.toISOString().replace(/:/g, '-').replace(/\..+$/, '');
-}
 function normalizeScheme(scheme: string | undefined) {
     const value = (scheme ?? DEFAULT_SCHEME).replace(/:$/, '');
     if (!/^[a-z][a-z0-9+.-]*$/i.test(value)) {
@@ -40,12 +36,9 @@ export function buildClaudeAppDeepLink(input: {
     return url.toString();
 }
 /**
- * Collect the absolute paths referenced by an intent request, for repeatable
- * `file` deeplink params and the custom-client payload's `files`.
- *
- * Boundary: Claude Desktop (2.x–5.x) reads `file` only for telemetry and never
- * opens these paths, so the prompt's `@` refs are what actually deliver them; a
- * custom `scheme` / `route` handler may still honor the params.
+ * Collect absolute paths for repeatable `file` deeplink params and the custom-client payload's `files`.
+ * Boundary: Claude Desktop (2.x–5.x) reads `file` only for telemetry. The prompt carries the references.
+ * Custom scheme handlers can still open the paths.
  * `source.filePath` values are already validated inside the project root by
  * source resolution. Code references come first (primary selection, then
  * extra `@code` chips) and screenshot artifacts are appended last so editable
@@ -106,34 +99,23 @@ export function resolveClaudeAppFolders(config: { folders?: unknown }, context: 
     }
     return folders;
 }
-function writePromptFile(request: {
-    id: string,
-    createdAt: string,
-    agent: string,
-    applyMode: string,
-    pageUrl: string,
-    selection: { file: string, line: number, column: number },
-}, context: { outputDir: string, projectRoot: string, prompt: string }) {
-    const requestsDir = path.join(context.outputDir, 'requests');
-    assertPathInsideRoot(requestsDir, context.projectRoot);
-    fs.mkdirSync(requestsDir, { recursive: true });
-    const target = path.join(requestsDir, `${fileStamp(new Date(request.createdAt))}-${request.id}.md`);
-    fs.writeFileSync(target, renderRequestMarkdown(request, context.prompt), 'utf8');
-    return target;
-}
-function shouldWritePromptFile(config: { promptMode?: unknown }, prompt: string) {
-    void prompt;
-    const mode = config.promptMode ?? 'auto';
-    if (mode === 'file')
-        return true;
-    return false;
-}
+/**
+ * Deliver requests to Claude Desktop using its folder routing and optional prompt handoff.
+ * @param config Deeplink and handoff options. Omission opens the inspector project with the full prompt.
+ * @returns The adapter registered for Claude App.
+ */
 export function createClaudeAppAdapter(config: Record<string, unknown> = {}) {
     return {
         name: 'claude-app',
         async isAvailable() {
             return { available: true };
         },
+        /**
+         * Open the primary project folder and carry worktree references through direct and file delivery.
+         * @param request Validated source and intent. File handoffs also require the request metadata.
+         * @param context Route prompt, its path styles, and the trusted output root.
+         * @returns Opener result with the handoff path when a file was written.
+         */
         async send(request: Parameters<typeof buildPromptReferenceLines>[0] & {
             id: string,
             createdAt: string,
@@ -142,11 +124,9 @@ export function createClaudeAppAdapter(config: Record<string, unknown> = {}) {
             applyMode: string,
             pageUrl: string,
             selection: { file: string, line: number, column: number },
-        }, context: {
+        }, context: WorkspacePromptContext & {
             emit: (event: { type: string, text?: string }) => void,
-            prompt: string,
             outputDir: string,
-            projectRoot: string,
         }) {
             const events = [{ type: 'started', text: 'Opening Claude App' }];
             context.emit(events[0]);
@@ -161,9 +141,9 @@ export function createClaudeAppAdapter(config: Record<string, unknown> = {}) {
                     events.push(event);
                     context.emit(event);
                 }
-                if (shouldWritePromptFile(config, prompt)) {
-                    writtenPromptPath = writePromptFile(request, { ...context, prompt });
-                    prompt = buildClaudeAppFilePrompt(request, writtenPromptPath, redirect);
+                if (config.promptMode === 'file') {
+                    writtenPromptPath = writeHandoffPromptFile(request, { ...context, prompt });
+                    prompt = buildClaudeAppFilePrompt(request, writtenPromptPath, redirect, context.promptPathStyles);
                     const event = { type: 'file-change', text: `Wrote ${writtenPromptPath}` };
                     events.push(event);
                     context.emit(event);

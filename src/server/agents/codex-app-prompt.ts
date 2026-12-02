@@ -1,4 +1,4 @@
-import { buildPromptReferenceLines } from '../prompt.js';
+import { buildPromptParts, buildPromptReferenceLines } from '../prompt.js';
 import { buildPromptMarkdownReferenceLines } from '../prompt-markdown.js';
 import { buildRenderChainLines } from '../render-chain.js';
 import { buildStyleContextLines } from '../styles.js';
@@ -11,8 +11,8 @@ type CodexPromptRequest = Parameters<typeof buildPromptReferenceLines>[0]
 /**
  * Build Codex App prompt parts while de-duplicating inline code references.
  *
- * Boundary: replacements are derived from server-resolved references, so user-written text that merely resembles a
- * reference is left alone unless it exactly matches a known label. References already present in the intent are removed
+ * Boundary: current editor requests identify the exact chip positions. Older requests match complete
+ * server-resolved labels in the flattened intent. References already present in the intent are removed
  * from the top context block so Codex App does not receive the same file link twice. A portal pick's
  * `Rendered via portal:` line (project-relative, like the links) closes the block.
  *
@@ -20,33 +20,8 @@ type CodexPromptRequest = Parameters<typeof buildPromptReferenceLines>[0]
  * @returns {{ refs: string[], intent: string }} Top context lines and intent text safe for a Codex App deeplink.
  */
 function codexAppPromptParts(request: CodexPromptRequest) {
-    let intent = String(request.intent ?? '').trim();
-    // Codex App rewrites plain `@path` chips into Markdown links. Matching must use project-relative forms so they
-    // line up with what the mention editor serializes and with `buildPromptMarkdownReferenceLines` (which is always
-    // relative). Global `artifactPathStyle: 'absolute'` only affects plain `@` agents (clipboard / file / Grok).
-    const sourceRefs = buildPromptReferenceLines(request, {
-        pathStyle: 'relative',
-        artifactPathStyle: 'relative',
-    });
-    const markdownRefs = buildPromptMarkdownReferenceLines(request);
-    const inlineRefs = new Set();
-
-    sourceRefs.forEach((sourceRef, index) => {
-        const markdownRef = markdownRefs[index];
-        if (!sourceRef || !markdownRef)
-            return;
-        if (intent.includes(sourceRef) || intent.includes(markdownRef)) {
-            inlineRefs.add(index);
-        }
-        if (!sourceRef.startsWith('@') || !markdownRef.startsWith('[') || !intent.includes(sourceRef))
-            return;
-        intent = intent.split(sourceRef).join(markdownRef);
-    });
-
-    return {
-        refs: [...markdownRefs.filter((ref, index) => ref && !inlineRefs.has(index)), ...buildRenderChainLines(request, 'relative')],
-        intent,
-    };
+    const { refs, intent } = buildPromptParts(request, {}, buildPromptMarkdownReferenceLines(request));
+    return { refs: [...refs, ...buildRenderChainLines(request, 'relative')], intent };
 }
 
 /**

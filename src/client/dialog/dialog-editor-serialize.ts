@@ -1,10 +1,12 @@
+import type { InlineReferenceRange } from '../../shared/inline-reference-range.js';
+
 /**
  * Editor content serialization for the intent dialog.
  *
- * Purpose: two pure-ish walkers shared by the editor's `serialize()` (flatten to prompt text),
+ * Purpose: an ordered token walk shared by the editor's `serialize()` (flatten to prompt text),
  * `exportContent()` (ordered token list for cold restore), and `importContent()`'s counterpart.
  *
- * Boundary: reads DOM nodes and the editor's `selections` map; mutates only the `refs`/`tokens`
+ * Boundary: reads DOM nodes and the editor's `selections` map; mutates only the `tokens`
  * out-params. An orphaned chip that lost its selection contributes nothing.
  */
 
@@ -21,39 +23,51 @@ export interface EditorSelection {
 export type EditorToken = { t: 'text'; v: string } | { t: 'ref'; label: string; selection: EditorSelection };
 
 /**
- * serializeEditorNode(node, refs, selections): recursively turn one DOM node into prompt text, collecting reference
- * selections in order.
- * Boundary: a mention chip is restored to `@label` with surrounding spaces; <br>/block elements become newlines; an
- * orphaned chip that lost its selection is skipped.
- *
- * @param {Node} node DOM node inside the contenteditable.
- * @param {EditorSelection[]} refs Selection list appended in appearance order. Mutated; not copied.
- * @param {Map<string, EditorSelection>} selections refId → selection map owned by the editor.
- * @returns {string} Prompt text for this node, or '' when the node contributes nothing.
+ * Normalize the prose between neighboring chips, preserving the editor's whitespace rules.
+ * Boundary: adjacent chip edges stand in for non-whitespace text while trimming lines. Their spaces survive only
+ * when the chip and its neighbor are on the same line. The chip labels themselves stay byte-for-byte intact.
+ * @param text Raw text-node and line-break content between two chips or an editor boundary.
+ * @param afterChip Whether the preceding chip supplies a left edge.
+ * @param beforeChip Whether the next chip supplies a right edge.
+ * @returns Normalized prose, including any spaces needed around adjacent chips.
  */
-export function serializeEditorNode(node: Node, refs: EditorSelection[], selections: Map<string, EditorSelection>): string {
-    if (node.nodeType === Node.TEXT_NODE)
-        return (node as Text).data;
-    if (!(node instanceof HTMLElement))
-        return '';
-    if (node.tagName === 'BR')
-        return '\n';
-    if (node.classList.contains('cii-mention')) {
-        const refId = node.dataset.refId;
-        const selection = refId ? selections.get(refId) : null;
-        if (!selection)
-            return '';
-        refs.push(selection);
-        const label = node.dataset.label || '';
-        return ` ${label} `;
+function editorProse(text: string, afterChip: boolean, beforeChip: boolean) {
+    const bounded = (afterChip ? '@ ' : '') + text + (beforeChip ? ' @' : '');
+    const normalized = bounded
+        .replace(/[ \t]+/g, ' ')
+        .split('\n')
+        .map((line) => line.trim())
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    return normalized.slice(afterChip ? 1 : 0, beforeChip ? -1 : undefined);
+}
+
+/**
+ * Flatten editor tokens while retaining the exact text occupied by each picked file.
+ * Boundary: offsets count UTF-16 code units, matching server-side string slicing even after emoji. Typed text that
+ * looks like a reference has no range. The primary selection is outside this editor.
+ * @param tokens Ordered text and supplementary chips from the live editor or a restored draft.
+ * @returns The normalized intent, ordered selections and matching half-open ranges for rendering at delivery time.
+ */
+export function serializeEditorTokens(tokens: readonly EditorToken[]) {
+    const references: EditorSelection[] = [];
+    const inlineReferenceRanges: InlineReferenceRange[] = [];
+    let intent = '';
+    let prose = '';
+    for (const token of tokens) {
+        if (token.t === 'text') {
+            prose += token.v;
+            continue;
+        }
+        intent += editorProse(prose, references.length > 0, true);
+        inlineReferenceRanges.push([intent.length, intent.length + token.label.length]);
+        references.push(token.selection);
+        intent += token.label;
+        prose = '';
     }
-    let text = '';
-    for (const child of node.childNodes)
-        text += serializeEditorNode(child, refs, selections);
-    // Some browsers wrap a new line in a <div>/<p> inside contenteditable, so add a newline boundary.
-    if (/^(DIV|P)$/.test(node.tagName))
-        text += '\n';
-    return text;
+    intent += editorProse(prose, references.length > 0, false);
+    return { intent, references, inlineReferenceRanges };
 }
 
 /**

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { isInsideRoot } from '../security.js';
-import { buildPromptReferenceLines, filterInlineReferenceLines } from '../prompt.js';
+import { buildPromptParts, type buildPromptReferenceLines } from '../prompt.js';
 import { powershellSingleQuote, shellSingleQuote } from './grok-build-launcher.js';
 
 /** Default argv budget before the IDE chat prompt is replaced by a file pointer. */
@@ -134,13 +134,13 @@ export function shouldWriteAntigravityIdePromptFile(config: { promptMode?: unkno
  * Boundary: the first line is a fixed label so the CLI positional cannot look like a flag. `promptPath` should be
  * the written handoff file; an empty path leaves the IDE with a pointer that does not name a file.
  *
- * @param {Record<string, unknown>} request Normalized intent request.
+ * @param request Normalized intent request rooted at the receiving IDE workspace.
  * @param {string} promptPath Absolute handoff markdown path.
+ * @param options Source and artifact styles from the full prompt. Omission keeps the formatter defaults.
  * @returns {string} Prompt ending with a newline.
  */
-export function buildAntigravityIdeFilePrompt(request: Parameters<typeof buildPromptReferenceLines>[0], promptPath: string) {
-    const intent = String(request?.intent ?? '').trim();
-    const refs = filterInlineReferenceLines(buildPromptReferenceLines(request), intent);
+export function buildAntigravityIdeFilePrompt(request: Parameters<typeof buildPromptParts>[0], promptPath: string, options?: Parameters<typeof buildPromptParts>[1]) {
+    const { refs, intent } = buildPromptParts(request, options);
     return ['Request file:', promptPath, ...refs, '', intent].join('\n').trim() + '\n';
 }
 

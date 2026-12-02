@@ -11,6 +11,7 @@ import {
     resolveCascadeIdeProjectRoot,
 } from './cascade-ide-cli.js';
 import type { CascadeIdeSpec } from './cascade-ide-spec.js';
+import { prepareWorkspacePrompt, type WorkspacePromptContext } from './workspace-prompt.js';
 
 /** How long to wait for the IDE CLI to hand the folder off and exit. */
 const CLI_OPEN_TIMEOUT_MS = 45000;
@@ -91,10 +92,9 @@ function runLauncher(spec: CascadeIdeSpec, launchPath: string) {
 /**
  * Request shape the adapter's `send` reads — the normalized intent request plus handoff ids.
  *
- * Boundary: `context.prompt` is the already-rendered prompt; the bridge sends it verbatim inside a
- * `SendActionToChatPanelRequest` argument built here, so the extension never sees raw request fields.
+ * Boundary: the bridge receives only the resulting prompt, rendered for the directory opened by the IDE.
  */
-type CascadeIdeRequest = Record<string, unknown> & { id: string, createdAt: string | number | Date };
+type CascadeIdeRequest = Parameters<typeof prepareWorkspacePrompt>[0] & { id: string, createdAt: string | number | Date };
 
 /**
  * Create a Cascade-family IDE adapter (Devin Desktop, Windsurf) from a product spec.
@@ -119,11 +119,15 @@ export function createCascadeIdeAdapter(spec: CascadeIdeSpec, config: Record<str
                 return { available: false, reason: cascadeIdeMissingMessage(spec, config) };
             return { available: true };
         },
-        async send(request: CascadeIdeRequest, context: {
+        /**
+         * Place the prompt in the IDE opened at the configured directory.
+         * @param request Validated selection and handoff metadata. Missing paths cannot produce source references.
+         * @param context Rendered inspector prompt and trusted output boundary. Existing sessions are unsupported.
+         * @returns The IDE delivery result, including the recorded prompt path on success.
+         */
+        async send(request: CascadeIdeRequest, context: WorkspacePromptContext & {
             emit: (event: { type: string, text?: string }) => void,
-            prompt: string,
             outputDir: string,
-            projectRoot: string,
             targetSession?: { id: string } | null,
         }) {
             const events = [{ type: 'started', text: `Opening ${spec.displayName}` }];
@@ -134,8 +138,8 @@ export function createCascadeIdeAdapter(spec: CascadeIdeSpec, config: Record<str
                 const command = await resolveCascadeIdeCommand(spec, config);
                 if (!command)
                     throw new Error(cascadeIdeMissingMessage(spec, config));
-                const prompt = context.prompt;
                 const cwd = resolveCascadeIdeProjectRoot(config, context);
+                const { prompt } = prepareWorkspacePrompt(request, context, cwd);
                 const submit = config.submit === true;
                 // The launcher only opens the folder; the prompt file is the record of what went into the
                 // chat input. The encoded argument travels through the bridge request, not the shell.

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { readInlineReferenceRanges, type InlineReferenceRange } from '../shared/inline-reference-range.js';
 import { normalizeAngularHint } from '../shared/angular-hint.js';
 import { resolveAngularComponentFile } from './angular/component-file.js';
 import { parseInspPath } from './insp-path.js';
@@ -28,6 +29,7 @@ export type IntentPayload = {
     references?: readonly (BrowserSelection | null | undefined)[] | null;
     pageUrl?: unknown;
     intent?: unknown;
+    inlineReferenceRanges?: unknown;
     agent?: unknown;
     applyMode?: unknown;
     resume?: unknown;
@@ -73,6 +75,7 @@ export type IntentRequest = {
     projectRoot: string;
     pageUrl?: unknown;
     intent: unknown;
+    inlineReferenceRanges?: readonly InlineReferenceRange[];
     agent?: unknown;
     applyMode?: unknown;
     resume: unknown;
@@ -181,7 +184,7 @@ export function resolveSelection(payload: IntentPayload | null | undefined, proj
  * source ranges, it only copies normalized data into an immutable request-shaped object.
  *
  * @param {IntentPayload} payload Browser payload from the client. Callers pass the parsed body; a missing body throws on field access.
- * @param {ResolvedIntent} resolved Resolved primary and extra source context. Paths are not revalidated here.
+ * @param {ResolvedIntent} resolved Sources that passed containment checks. Text offsets are validated against their order.
  * @param {string} projectRoot Absolute Vite project root.
  * @param {PipelineOptions} options Resolved inspector options. `applyMode` is copied when the payload omits one.
  * @returns {IntentRequest} Intent request consumed by prompts and adapters.
@@ -193,6 +196,7 @@ export function buildIntentRequest(payload: IntentPayload, resolved: ResolvedInt
         projectRoot,
         pageUrl: payload.pageUrl,
         intent: payload.intent ?? '',
+        inlineReferenceRanges: readInlineReferenceRanges(payload.inlineReferenceRanges, payload.intent, resolved.references?.length ?? 0),
         agent: payload.agent,
         applyMode: payload.applyMode ?? options.applyMode,
         resume: payload.resume ?? false,

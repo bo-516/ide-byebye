@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { buildPromptReferenceLines, filterInlineReferenceLines } from '../prompt.js';
-import { resolveDefaultWorkspaceName, workspaceNameFromDir } from '../workspace-root.js';
+import { buildPromptParts } from '../prompt.js';
+import { resolveDefaultWorkspaceDir, workspaceNameFromDir } from '../workspace-root.js';
 
 /**
  * Default Cursor URL scheme declared by Cursor.app.
@@ -99,7 +99,7 @@ export function buildCursorAppDeepLink(input: { scheme?: string, authority?: str
 }
 
 /**
- * Resolve the Cursor workspace name used for prompt-window routing.
+ * Resolve the Cursor window name and the directory used for its references.
  *
  * Boundary: Cursor's prompt deeplink accepts a workspace **name**, not an arbitrary folder path.
  * Precedence:
@@ -112,18 +112,29 @@ export function buildCursorAppDeepLink(input: { scheme?: string, authority?: str
  *
  * @param {{ workspace?: unknown, projectRoot?: unknown }} config Cursor App adapter config.
  * @param {{ projectRoot: string }} context Agent context carrying the Vite project root.
- * @returns {string | undefined} Workspace name for Cursor routing, or undefined to omit it.
+ * @returns Workspace name for routing and the reference root. A window selected only by name or focus uses
+ *          the configured directory, falling back to the inspector root when the window's path is unknown.
+ */
+export function resolveCursorAppRouting(config: { workspace?: unknown, projectRoot?: unknown }, context: { projectRoot: string }) {
+    const configured = typeof config.projectRoot === 'string' ? config.projectRoot.trim() : '';
+    const directory = configured ? path.resolve(configured) : context.projectRoot;
+    if (config.workspace === false)
+        return { workspace: undefined, directory };
+    if (typeof config.workspace === 'string' && config.workspace.trim())
+        return { workspace: config.workspace.trim(), directory };
+    const root = configured ? directory : resolveDefaultWorkspaceDir(context.projectRoot);
+    return { workspace: workspaceNameFromDir(root), directory: root };
+}
+
+/**
+ * Return the workspace query parameter for callers that do not construct the prompt.
+ *
+ * @param config Window routing options. A false workspace omits the parameter.
+ * @param context Inspector root used to infer the workspace when no window was configured.
+ * @returns The workspace name, or undefined for focused-window routing.
  */
 export function resolveCursorAppWorkspace(config: { workspace?: unknown, projectRoot?: unknown }, context: { projectRoot: string }) {
-    if (config.workspace === false)
-        return undefined;
-    if (typeof config.workspace === 'string' && config.workspace.trim())
-        return config.workspace.trim();
-    // Explicit projectRoot pins the name to that folder (no git walk) so monorepo packages can opt out of repo root.
-    if (typeof config.projectRoot === 'string' && config.projectRoot.trim()) {
-        return workspaceNameFromDir(path.resolve(config.projectRoot.trim()));
-    }
-    return resolveDefaultWorkspaceName(context.projectRoot);
+    return resolveCursorAppRouting(config, context).workspace;
 }
 
 /**
@@ -132,12 +143,12 @@ export function resolveCursorAppWorkspace(config: { workspace?: unknown, project
  * Boundary: the prompt path should come from `writePromptFile`; an empty path would remove the handoff target from the
  * prompt and leave Cursor with only the original intent.
  *
- * @param {Parameters<typeof buildPromptReferenceLines>[0]} request Normalized intent request.
+ * @param request Intent request rooted at the IDE workspace.
  * @param {string} promptPath Absolute prompt file path written under the inspector output directory.
+ * @param options Source and artifact styles used by the full prompt. Omitted styles use the formatter defaults.
  * @returns {string} Cursor handoff prompt ending with a newline.
  */
-export function buildCursorAppFilePrompt(request: Parameters<typeof buildPromptReferenceLines>[0], promptPath: string) {
-    const intent = String(request.intent ?? '').trim();
-    const refs = filterInlineReferenceLines(buildPromptReferenceLines(request), intent);
+export function buildCursorAppFilePrompt(request: Parameters<typeof buildPromptParts>[0], promptPath: string, options?: Parameters<typeof buildPromptParts>[1]) {
+    const { refs, intent } = buildPromptParts(request, options);
     return [...refs, promptPath, '', intent].join('\n').trim() + '\n';
 }

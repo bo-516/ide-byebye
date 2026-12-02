@@ -12,6 +12,7 @@ export default tseslint.config(
             'demo/**',
             'node_modules/**',
             'coverage/**',
+            '.intent-inspector/**',
             '.stamp-parity/**',
             'media/**',
             'promo/**',

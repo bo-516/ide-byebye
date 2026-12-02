@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { resolvePromptPathStyleOptions } from '../config.js';
-import { buildPrompt, buildPromptReferenceLines, filterInlineReferenceLines } from '../prompt.js';
+import { buildPrompt, buildPromptParts } from '../prompt.js';
 import { formatHandoffPath } from './launch-script.js';
 
 /** Default argv budget, in characters, before a Terminal launcher switches to a file-pointer prompt. */
@@ -45,18 +45,18 @@ export function resolveAgentProjectRoot(config: { projectRoot?: unknown } | null
 /**
  * Rewrite `request.projectRoot` to the agent's working directory so relative `@` refs strip against it.
  *
- * Boundary: only the root used by path formatters changes; absolute file paths on the request stay as-is. Omitting
+ * Boundary: retain the original inspector root for legacy inline labels and stamped paths; keep resolved files absolute. Omitting
  * `request.projectRoot` falls through to the context fallback and can strip against the wrong directory.
  *
  * @param {PromptRequest} request Normalized intent request (`projectRoot` = bundler package root).
  * @param {{ projectRoot?: unknown }} [config] Agent config (optional `projectRoot` override).
  * @returns {PromptRequest} The same request when nothing changes, else a copy rooted at the agent's cwd.
  */
-export function withAgentPathRoot(request: PromptRequest, config: { projectRoot?: unknown } = {}) {
+export function withAgentPathRoot<T extends PromptRequest>(request: T, config: { projectRoot?: unknown } = {}) {
     const pathRoot = resolveAgentProjectRoot(config, { projectRoot: request.projectRoot });
     if (pathRoot === request.projectRoot)
         return request;
-    return { ...request, projectRoot: pathRoot };
+    return { ...request, inspectorRoot: request.inspectorRoot ?? request.projectRoot, projectRoot: pathRoot };
 }
 
 /**
@@ -83,13 +83,13 @@ export function buildAgentPrompt(request: PromptRequest, config: Record<string, 
  * @param {PromptRequest} request Normalized intent request.
  * @param {string} promptPath Absolute handoff file path under the inspector output directory.
  * @param {Record<string, unknown>} [config] Agent config (path style plus optional `projectRoot`).
+ * @param intentEnd Optional half-open UTF-16 boundary in the original intent for a size-limited pointer.
  * @returns {string} File-pointer prompt ending with a newline.
  */
-export function buildAgentFilePrompt(request: PromptRequest, promptPath: string, config: Record<string, unknown> = {}) {
-    const intent = String(request.intent ?? '').trim();
+export function buildAgentFilePrompt(request: PromptRequest, promptPath: string, config: Record<string, unknown> = {}, intentEnd?: number) {
     const rooted = withAgentPathRoot(request, config);
     const pathOptions = resolvePromptPathStyleOptions(config);
-    const refs = filterInlineReferenceLines(buildPromptReferenceLines(rooted, pathOptions), intent);
+    const { refs, intent } = buildPromptParts(rooted, { ...pathOptions, intentEnd });
     const handoffPath = formatHandoffPath(promptPath, rooted.projectRoot, pathOptions.pathStyle);
     return [...refs, handoffPath, '', intent].join('\n').trim() + '\n';
 }

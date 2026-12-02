@@ -109,8 +109,11 @@ Windsurf) ignore `openCommand` / `openArgs`, since their own CLI starts the app.
 
 ### Per-agent options
 
-`projectRoot` defaults to the bundler's project root everywhere. Relative `@` refs
-are made relative to it. Per-agent `pathStyle` / `artifactPathStyle` override the
+`projectRoot` defaults to the bundler's project root. In relative mode, a file
+under the agent's configured directory keeps its full path from that directory
+(e.g. `@dir1/app.jsx #1-20`). A file outside that directory uses its absolute
+path. Sending to an existing session uses that session's working directory.
+Per-agent `pathStyle` / `artifactPathStyle` override the
 top-level ones for that agent's prompt only. `promptArgLimit` (default `12000`)
 is the prompt length above which a Terminal agent switches to a file pointer.
 

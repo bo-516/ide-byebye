@@ -5,11 +5,9 @@ import { isLocalHostHeader, isLocalRequest, isSameOriginPageRequest, readToken, 
 import { buildIntentRequest, resolveSelection } from './pipeline.js';
 import type { IntentPayload } from './pipeline.js';
 import { buildPrompt, buildPromptReferenceLines } from './prompt.js';
-import { saveScreenshotPayloads, saveRecordingPayloads } from './screenshot.js';
-import { resolveComponentState } from './component-state.js';
-import { cleanupInspectorArtifacts } from './output-cleanup.js';
 import { resolveVendorEsmPath } from './vendor.js';
-import { gateSendTarget, handleSessionsGet } from './routes-sessions.js';
+import { handleSend } from './routes-send.js';
+import { handleSessionsGet } from './routes-sessions.js';
 import { pathname, readJsonBody, readOrigin, sendJson, setTokenCorsHeaders } from './routes-http.js';
 import type { InspectorRouteDeps } from './routes-types.js';
 
@@ -24,13 +22,13 @@ export type { InspectorRouteDeps } from './routes-types.js';
  * per-process token, and cross-origin calls are accepted only when that token is present so pages opened through a
  * business dev domain can still reach the local `ip:port` inspector server. Passing incomplete `deps` (missing
  * `clientCode`, `registry`, `projectRoot`, `outputDirAbs`, …) makes the matching route fail at request time rather than
- * at setup. Note this no longer takes a `server`; the caller mounts the handler.
+ * at setup. The authenticated send handler passes configured path styles to the receiving adapter.
  *
  * @param {InspectorRouteDeps} deps Inspector route dependencies. A missing `session` skips the Angular handoff.
  * @returns {(req: IncomingMessage, res: ServerResponse, next: () => void) => void} Connect-style inspector request handler.
  */
 export function createInspectorRequestHandler(deps: InspectorRouteDeps) {
-    const { options, token, registry, sessionStore, logger } = deps;
+    const { options, token, registry } = deps;
     const guard = (req: IncomingMessage, res: ServerResponse) => {
         const hasValidToken = tokenMatches(token, readToken(req));
         const hasTokenCors = readOrigin(req) != null && hasValidToken;
@@ -179,93 +177,7 @@ export function createInspectorRequestHandler(deps: InspectorRouteDeps) {
             if (!guard(req, res))
                 return;
             readJsonBody<IntentPayload>(req)
-                .then(async (payload) => {
-                try {
-                    // A target is revalidated before screenshots, launchers, or app opens. No target keeps today's path.
-                    const targetGate = await gateSendTarget(payload, deps);
-                    if (targetGate.blocked) {
-                        sendJson(res, 200, targetGate.body);
-                        return;
-                    }
-                    if (!registry.has(payload.agent)) {
-                        throw new Error(`Agent "${payload.agent}" is not enabled`);
-                    }
-                    // Age out old handoffs only. This send's file does not exist yet, and a recent one stays for the agent.
-                    cleanupInspectorArtifacts(deps.outputDirAbs, deps.projectRoot);
-                    const resolved = resolveSelection(payload, deps.projectRoot, options);
-                    const request = buildIntentRequest(payload, resolved, deps.projectRoot, options);
-                    request.screenshots = saveScreenshotPayloads(payload.screenshots ?? (payload.screenshot ? [payload.screenshot] : undefined), request, deps.outputDirAbs);
-                    request.screenshot = request.screenshots?.[0];
-                    request.recordings = saveRecordingPayloads(payload.recordings, request, deps.outputDirAbs);
-                    request.componentState = resolveComponentState(payload.componentState, deps.projectRoot);
-                    const prompt = buildPrompt(request, {
-                        pathStyle: options.pathStyle,
-                        artifactPathStyle: options.artifactPathStyle,
-                    });
-                    const events: unknown[] = [];
-                    const context = {
-                        projectRoot: deps.projectRoot,
-                        outputDir: deps.outputDirAbs,
-                        prompt,
-                        sessionStore,
-                        logger,
-                        emit: (event: unknown) => events.push(event),
-                        ...(targetGate.session ? { targetSession: targetGate.session } : {}),
-                    };
-                    logger.audit({
-                        kind: 'send',
-                        requestId: request.id,
-                        agent: request.agent,
-                        applyMode: request.applyMode,
-                        file: request.selection.file,
-                        line: request.selection.line,
-                    });
-                    const adapter = registry.get(payload.agent);
-                    const availability = await adapter.isAvailable();
-                    if (!availability.available) {
-                        const reason = availability.reason ?? `Agent "${payload.agent}" is currently unavailable`;
-                        logger.audit({
-                            kind: 'result',
-                            requestId: request.id,
-                            agent: request.agent,
-                            ok: false,
-                            error: reason,
-                        });
-                        sendJson(res, 200, {
-                            ok: false,
-                            agent: payload.agent,
-                            requestId: request.id,
-                            events: [{ type: 'failed', text: reason }],
-                            error: reason,
-                        });
-                        return;
-                    }
-                    const result = await adapter.send(request, context);
-                    // Merge any events the adapter emitted but didn't include.
-                    const merged = {
-                        ...result,
-                        events: result.events && result.events.length ? result.events : events,
-                    };
-                    logger.audit({
-                        kind: 'result',
-                        requestId: request.id,
-                        agent: result.agent,
-                        ok: result.ok,
-                        error: result.error,
-                    });
-                    sendJson(res, 200, merged);
-                }
-                catch (err) {
-                    const error = err instanceof Error ? err.message : String(err);
-                    logger.error('send failed:', error);
-                    sendJson(res, 200, {
-                        ok: false,
-                        agent: payload?.agent,
-                        requestId: '',
-                        error,
-                    });
-                }
-            })
+                .then((payload) => handleSend(payload, res, deps))
                 .catch((err) => sendJson(res, 400, { ok: false, error: String(err) }));
             return;
         }

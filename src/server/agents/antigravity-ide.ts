@@ -5,6 +5,7 @@ import { resolveFirstCommand, writeLaunchFiles } from './launch-files.js';
 import { quoteWindowsCmdArg } from './opener.js';
 import { createAntigravitySessionBridge } from '../sessions/antigravity-sessions.js';
 import { deliverAntigravityIdePrompt } from './antigravity-ide-bridge.js';
+import { prepareWorkspacePrompt, type WorkspacePromptContext } from './workspace-prompt.js';
 import {
     antigravityIdeMissingMessage,
     buildAntigravityIdeLauncherFile,
@@ -115,32 +116,34 @@ export function createAntigravityIdeAdapter(config: Record<string, unknown> = {}
             return { available: true };
         },
         /**
-         * List IDE conversations when `experimentalSessions` is on. Otherwise the route never calls this.
-         *
-         * @param {{ projectRoot: string }} ctx Inspector project root.
+         * List IDE conversations when `experimentalSessions` is on.
+         * @param ctx Inspector project root.
          * @returns {Promise<{ sessions: Array<Record<string, unknown>>, delivery: string, notice?: string }>}
          */
         async listSessions(ctx: { projectRoot: string }) {
             return sessions.list(ctx.projectRoot);
         },
-        async send(request: Parameters<typeof collectAntigravityIdeContextFiles>[0] & { id: string, createdAt: string | number | Date }, context: {
+        /**
+         * Deliver a prompt rooted at the selected session or newly opened workspace.
+         * @param request Validated selection and handoff metadata. Missing paths cannot produce source references.
+         * @param context Route prompt, output boundary and optional session. No target opens a new conversation.
+         * @returns The session delivery or IDE bridge result.
+         */
+        async send(request: Parameters<typeof collectAntigravityIdeContextFiles>[0] & { id: string, createdAt: string | number | Date }, context: WorkspacePromptContext & {
             emit: (event: { type: string, text?: string }) => void,
-            prompt: string,
             outputDir: string,
-            projectRoot: string,
             targetSession?: { id: string, cwd?: string, status?: string, route?: { languageServerPort?: number } } | null,
         }) {
             if (context.targetSession)
-                // The guard proves `targetSession` is set. The assertion is erased; `send` still receives `context`.
-                return sessions.send(request, context as Parameters<typeof sessions.send>[1]);
+                return sessions.send(request, { ...context, targetSession: context.targetSession });
             const events = [{ type: 'started', text: 'Opening Antigravity IDE' }];
             context.emit(events[0]);
             try {
                 const command = await resolveAntigravityIdeCommand(config);
                 if (!command)
                     throw new Error(antigravityIdeMissingMessage(config));
-                const prompt = context.prompt;
                 const cwd = resolveAntigravityIdeProjectRoot(config, context);
+                const { prompt } = prepareWorkspacePrompt(request, context, cwd);
                 const files = config.addFiles === false
                     ? []
                     : retainPathsInsideRoots(collectAntigravityIdeContextFiles(request), [context.projectRoot, cwd]);

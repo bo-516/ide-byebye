@@ -1,27 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { assertPathInsideRoot } from '../security.js';
-import { renderRequestMarkdown } from './file.js';
+import { prepareWorkspacePrompt, type WorkspacePromptContext } from './workspace-prompt.js';
+import { resolveAgentProjectRoot, withAgentPathRoot } from './launch-prompt.js';
+import { writeHandoffPromptFile } from './launch-files.js';
 import { openTarget } from './opener.js';
 import { buildCodexAppFilePrompt, buildCodexAppPrompt } from './codex-app-prompt.js';
 import { readSessionPicker } from '../sessions/options.js';
 import { listCodexSessions } from '../sessions/codex-sessions.js';
 import { SESSION_ID_PATTERNS } from '../sessions/types.js';
+/** Default URL scheme registered by Codex App. */
 const DEFAULT_SCHEME = 'codex';
 export { buildCodexAppFilePrompt, buildCodexAppPrompt };
-
-/**
- * Build a filesystem-safe timestamp fragment for prompt handoff files.
- *
- * Boundary: this helper only formats a valid Date-like object; passing a non-Date
- * value that lacks `toISOString()` will throw before a prompt file is written.
- *
- * @param {Date} date Date used to stamp the prompt file name.
- * @returns {string} ISO-like timestamp with colon characters replaced for file-system compatibility.
- */
-function fileStamp(date: Date) {
-    return date.toISOString().replace(/:/g, '-').replace(/\..+$/, '');
-}
 
 /**
  * Normalize the URL scheme used for Codex App deeplinks.
@@ -92,56 +79,15 @@ export function buildCodexAppThreadDeepLink(input: { scheme?: string, threadId: 
  * @returns {string} Absolute or context-provided project directory for the deeplink `path`.
  */
 export function resolveCodexAppProjectRoot(config: { projectRoot?: unknown } | null | undefined, context: { projectRoot: string }) {
-    const configuredRoot = typeof config?.projectRoot === 'string' && config.projectRoot.trim()
-        ? config.projectRoot.trim()
-        : '';
-    return configuredRoot ? path.resolve(configuredRoot) : context.projectRoot;
-}
-
-/**
- * Write a full prompt handoff file under the inspector output directory.
- *
- * Boundary: the target `requests` directory must stay inside the trusted Vite
- * project root. Passing a context with an outside output directory throws via
- * `assertPathInsideRoot` before any file is created.
- *
- * @param {{ id: string, createdAt: string | number | Date }} request Normalized intent request. Callers may omit the markdown fields; the assertion at the renderer is erased.
- * @param {{ outputDir: string, projectRoot: string, prompt: string }} context Agent context used for storage and rendering.
- * @returns {string} Absolute path to the written prompt file.
- */
-function writePromptFile(request: { id: string, createdAt: string | number | Date }, context: { outputDir: string, projectRoot: string, prompt: string }) {
-    const requestsDir = path.join(context.outputDir, 'requests');
-    assertPathInsideRoot(requestsDir, context.projectRoot);
-    fs.mkdirSync(requestsDir, { recursive: true });
-    const target = path.join(requestsDir, `${fileStamp(new Date(request.createdAt))}-${request.id}.md`);
-    fs.writeFileSync(target, renderRequestMarkdown(request as Parameters<typeof renderRequestMarkdown>[0], context.prompt), 'utf8');
-    return target;
-}
-
-/**
- * Decide whether Codex App should receive prompt text directly or through a file.
- *
- * Boundary: only `promptMode: "file"` currently forces file handoff; invalid or
- * omitted modes keep direct deeplink prompting. Passing a non-string mode is
- * therefore treated like `auto`.
- *
- * @param {{ promptMode?: unknown }} config Codex App adapter config.
- * @param {string} prompt Rendered prompt text, reserved for future size-based auto mode.
- * @returns {boolean} True when the request should be written to disk first.
- */
-function shouldWritePromptFile(config: { promptMode?: unknown }, prompt: string) {
-    void prompt;
-    const mode = config.promptMode ?? 'auto';
-    if (mode === 'file')
-        return true;
-    return false;
+    return resolveAgentProjectRoot(config, context);
 }
 
 /**
  * Create the Codex App deeplink adapter.
  *
  * Boundary: this adapter opens a local app URL and does not execute edits itself. Code references are converted to
- * Codex App Markdown links before deeplinking; `codexApp.projectRoot` can override the Vite root used in the URL `path`.
+ * Codex App Markdown links relative to the opened directory. An existing thread supplies its cwd, and a new chat
+ * uses the configured project root or the inspector directory.
  * Passing an invalid app config makes availability checks or URL creation fail with a user-visible adapter error.
  *
  * @param {Record<string, unknown>} config Codex App adapter options from plugin config.
@@ -164,25 +110,30 @@ export function createCodexAppAdapter(config: Record<string, unknown> = {}) {
         async listSessions(ctx: { projectRoot: string }) {
             return listCodexSessions({ projectRoot: ctx.projectRoot, config });
         },
-        async send(request: Parameters<typeof buildCodexAppPrompt>[0] & { id: string, createdAt: string | number | Date }, context: {
+        /**
+         * Deliver the prompt with all file references rooted at the receiving conversation.
+         * Boundary: only formatting uses the conversation cwd. Handoff writes stay in the inspector output directory.
+         * @param request Resolved inspection request. Source paths must already have passed the inspector's checks.
+         * @param context Trusted delivery and storage settings. Without a target session a new chat opens.
+         * @returns The delivery result, including a handoff path for new chats using file mode.
+         */
+        async send(request: Parameters<typeof buildCodexAppPrompt>[0] & { id: string, createdAt: string | number | Date }, context: WorkspacePromptContext & {
             emit: (event: { type: string, text?: string }) => void,
             outputDir: string,
-            projectRoot: string,
-            prompt: string,
             targetSession?: { id: string, cwd: string } | null,
         }) {
             const target = context.targetSession;
             const events = [{ type: 'started', text: target ? 'Opening Codex App thread' : 'Opening Codex App' }];
             context.emit(events[0]);
             try {
-                // Thread cwd is the link root so `@` paths match the conversation the user is already in.
-                const promptRequest = target ? { ...request, projectRoot: target.cwd } : request;
+                const cwd = target?.cwd ?? resolveCodexAppProjectRoot(config, context);
+                const promptRequest = withAgentPathRoot(request, { projectRoot: cwd });
                 let prompt = buildCodexAppPrompt(promptRequest);
                 let writtenPromptPath: string | undefined;
-                if (shouldWritePromptFile(config, context.prompt)) {
-                    // The route's prompt is relative to the inspector root. A thread handoff must embed the prompt
-                    // rebuilt against the thread cwd, or repo-root threads keep package-relative links.
-                    writtenPromptPath = writePromptFile(request, target ? { ...context, prompt } : context);
+                if (config.promptMode === 'file') {
+                    // New-chat files carry the full plain prompt, including attached component state.
+                    const fullPrompt = target ? prompt : prepareWorkspacePrompt(request, context, cwd).prompt;
+                    writtenPromptPath = writeHandoffPromptFile(request, { ...context, prompt: fullPrompt });
                     prompt = buildCodexAppFilePrompt(promptRequest, writtenPromptPath);
                     const event = {
                         type: 'file-change',
@@ -196,7 +147,7 @@ export function createCodexAppAdapter(config: Record<string, unknown> = {}) {
                     : buildCodexAppDeepLink({
                         scheme: config.scheme as string | undefined,
                         prompt,
-                        path: resolveCodexAppProjectRoot(config, context),
+                        path: cwd,
                     });
                 await openTarget(config, url);
                 const completed = {

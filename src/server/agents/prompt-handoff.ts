@@ -46,7 +46,7 @@ export function createPromptHandoff(
          * Make the pointer prompt pass `fits` by cutting the intent's inline copy, keeping references and the file path.
          *
          * Boundary: only after `toPointer` — the full intent is in the file the pointer names, so the cut copy
-         * ends with `…` and nothing is lost. Cuts fall on code-point boundaries, so no lone surrogate reaches an encoder.
+         * ends with `…` and nothing is lost. Cuts respect code points and keep partial chips in the header with their full destination paths.
          * Without a pointer this only reports whether the prompt fits.
          *
          * @param {(prompt: string) => boolean} fits The route's size check.
@@ -58,8 +58,8 @@ export function createPromptHandoff(
                 return true;
             if (!handoffPath)
                 return false;
-            const chars = Array.from(String(request.intent ?? '').trim());
-            const build = (count: number) => buildAgentFilePrompt({ ...request, intent: count ? `${chars.slice(0, count).join('')}…` : '' }, handoffPath, config);
+            const chars = Array.from(String(request.intent ?? ''));
+            const build = (count: number) => buildAgentFilePrompt(request, handoffPath, config, chars.slice(0, count).join('').length);
             if (!fits(build(0)))
                 return false;
             // Invariant: build(low) fits and build(high) does not.

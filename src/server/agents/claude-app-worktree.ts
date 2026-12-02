@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { buildPrompt, buildPromptReferenceLines, filterInlineReferenceLines } from '../prompt.js';
+import { buildPrompt, buildPromptParts } from '../prompt.js';
 
 /** Request shape the Claude App prompt builders read. */
 type PromptRequest = Parameters<typeof buildPrompt>[0];
@@ -94,19 +94,17 @@ export function buildClaudeAppWorktreePrompt(request: PromptRequest, redirect: C
 /**
  * Compact prompt that points Claude App at a handoff file.
  *
- * Boundary: references stay relative to `request.projectRoot` unless `redirect` is given, which switches them to
- * absolute and leads with the worktree line (see {@link buildClaudeAppWorktreePrompt} for why). `promptPath` is
- * written as given.
+ * Boundary: references use the same path styles as the full prompt. A redirect forces absolute references and
+ * leads with the worktree instruction. The saved handoff path is written as given.
  *
  * @param {PromptRequest & { intent: string }} request Normalized intent request.
  * @param {string} promptPath Absolute path of the written handoff file.
  * @param {ClaudeAppWorktreeRedirect | null} [redirect] Worktree the session does not open in, if any.
+ * @param options Path styles from the route. Omission uses the plain formatter defaults.
  * @returns {string} Prompt text ending with a newline.
  */
-export function buildClaudeAppFilePrompt(request: PromptRequest & { intent: string }, promptPath: string, redirect: ClaudeAppWorktreeRedirect | null = null) {
-    const intent = request.intent.trim();
-    const pathStyle = redirect ? 'absolute' : 'relative';
-    const refs = filterInlineReferenceLines(buildPromptReferenceLines(request, { pathStyle }), intent);
+export function buildClaudeAppFilePrompt(request: PromptRequest & { intent: string }, promptPath: string, redirect: ClaudeAppWorktreeRedirect | null = null, options?: Parameters<typeof buildPrompt>[1]) {
+    const { refs, intent } = buildPromptParts(request, redirect ? { pathStyle: 'absolute', artifactPathStyle: 'absolute' } : options);
     const lead = redirect ? [claudeAppWorktreeLine(redirect), ''] : [];
     return [...lead, ...refs, promptPath, '', intent].join('\n').trim() + '\n';
 }

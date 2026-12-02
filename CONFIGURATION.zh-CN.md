@@ -105,7 +105,9 @@ Cursor）始终可点，没装 App 时由系统报错。
 
 ### 各 Agent 选项
 
-`projectRoot` 默认都是打包器的项目根，相对 `@` 引用以它为基准。各 Agent 的 `pathStyle` /
+`projectRoot` 默认为打包器的项目根。在相对路径模式下，Agent 工作目录内的文件保留从该目录起的完整路径，
+例如 `@dir1/app.jsx #1-20`。目录外的文件使用绝对路径。发送到已有会话时，以该会话的工作目录为准。
+各 Agent 的 `pathStyle` /
 `artifactPathStyle` 只覆盖该 Agent 的 prompt。`promptArgLimit`（默认 `12000`）是 Terminal
 类 Agent 改用文件指针的长度阈值。
 

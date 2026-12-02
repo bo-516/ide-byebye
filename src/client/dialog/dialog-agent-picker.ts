@@ -52,8 +52,8 @@ const NO_PARTS: AgentMenuParts = { entries: [], region: null, inner: null, list:
  * come back here. Keyboard navigation and the resize refit listen only while the menu is open (like the session menu);
  * Escape is left to the dialog through {@link consumeEscape}. One instance lives across dialog opens and `render()`
  * rebuilds its DOM each time; methods called before the first render are no-ops. It also drives the destination
- * notice ({@link DialogAgentNotice}): every repaint syncs it to the Enter target, and choosing a row re-arms it, so
- * picking a destination with a caveat (WorkBuddy) always shows the caveat again.
+ * notice ({@link DialogAgentNotice}): each fresh card waits for discovery to confirm its destination is available.
+ * Choosing a row re-arms the notice; the card owns dismissal and decides which destinations have a caveat.
  */
 export class DialogAgentPicker {
     deps: AgentPickerDeps;
@@ -68,6 +68,8 @@ export class DialogAgentPicker {
     parts: AgentMenuParts = NO_PARTS;
     activeIndex = 0;
     availability: PickerAvailability[] = [];
+    /** Whether the current card has received its own discovery result. The menu may use cached rows while it waits. */
+    private noticeAvailabilityChecked = false;
     disabled = false;
     expanded = false;
 
@@ -83,10 +85,12 @@ export class DialogAgentPicker {
     }
 
     /**
-     * Build the destination notice card for a fresh dialog; call before {@link render} so its first repaint fills it.
+     * Build the card before {@link render}. Cached availability can paint the menu immediately, but this new card
+     * stays hidden until {@link setAvailability} applies the discovery result for this dialog.
      * @returns {HTMLElement} Hidden card for the dialog to place above its action bar.
      */
     renderNotice(): HTMLElement {
+        this.noticeAvailabilityChecked = false;
         return this.notice.render();
     }
 
@@ -101,9 +105,14 @@ export class DialogAgentPicker {
         return this.rootEl as HTMLElement;
     }
 
-    /** Apply `GET /agents` availability (a non-array clears it). @param {PickerAvailability[] | null | undefined} agents List. @returns {void} */
+    /**
+     * Apply the current dialog's discovery result; only an explicitly available destination can show its notice.
+     * @param {PickerAvailability[] | null | undefined} agents Returned rows. A missing list confirms no destination.
+     * @returns {void}
+     */
     setAvailability(agents: PickerAvailability[] | null | undefined): void {
         this.availability = Array.isArray(agents) ? agents : [];
+        this.noticeAvailabilityChecked = true;
         this.refresh();
     }
 
@@ -119,7 +128,7 @@ export class DialogAgentPicker {
 
     /**
      * Recompute rows from config, pins, availability, the Enter target, and stored sessions; repaint the trigger (and
-     * the menu when open). Safe to call at any time.
+     * the menu when open). Keep the notice hidden while the selected destination's availability is unconfirmed.
      * @returns {void}
      */
     refresh(): void {
@@ -135,7 +144,9 @@ export class DialogAgentPicker {
             supports: (name: string) => sessions?.supports(name) === true,
         });
         const current = this.current();
-        this.notice.sync(current?.name ?? null, current?.unavailable === true);
+        const confirmedAvailable = this.noticeAvailabilityChecked
+            && this.availability.some((agent) => agent.name === lastAgent && agent.available === true);
+        this.notice.sync(current?.name ?? null, !confirmedAvailable || current?.unavailable === true);
         if (!this.dom)
             return;
         // render() sets rootEl with dom; this return already handled the pre-render call.

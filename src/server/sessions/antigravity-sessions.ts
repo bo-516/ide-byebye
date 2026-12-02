@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { withAgentPathRoot } from '../agents/launch-prompt.js';
 import { buildPrompt } from '../prompt.js';
 import { callLanguageServer, certPathForLanguageServer, discoverLanguageServers } from './antigravity-ls.js';
 import type { LanguageServerProcess, LanguageServerRequest, LanguageServerResponse } from './antigravity-ls.js';
@@ -190,8 +191,7 @@ export async function sendToAntigravityConversation(input: {
  *
  * @param {Record<string, unknown>} config Antigravity IDE adapter config. `experimentalSessions` must be exactly `true`.
  *        `sessionIo` is forwarded as the list/send transport.
- * @returns {{ enabled: boolean, list: (projectRoot: string) => Promise<{ sessions: unknown[], delivery: string, notice?: string }>, send: (request: { id: string }, context: { projectRoot: string, targetSession: AntigravityTargetSession }) => Promise<Record<string, unknown>> }}
- *          `list` refreshes the cached servers. `send` delivers into `context.targetSession`.
+ * @returns Bridge whose list refreshes the cached servers and whose send delivers the prompt relative to the target session.
  */
 export function createAntigravitySessionBridge(config: { experimentalSessions?: unknown; sessionIo?: AntigravitySessionIo; [key: string]: unknown } = {}) {
     let servers: AntigravityServerRef[] = [];
@@ -205,7 +205,13 @@ export function createAntigravitySessionBridge(config: { experimentalSessions?: 
             servers = listed.servers;
             return { sessions: listed.sessions, delivery: listed.delivery, notice: listed.notice };
         },
-        async send(request: { id: string }, context: { projectRoot: string; targetSession: AntigravityTargetSession }) {
+        /**
+         * Send to the selected conversation using its known working directory.
+         * @param request Validated source information, intent and request id.
+         * @param context Route prompt and target session. A missing session directory keeps the inspector root.
+         * @returns The delivery result from the selected language server.
+         */
+        async send(request: Parameters<typeof buildPrompt>[0] & { id: string }, context: { projectRoot: string; targetSession: AntigravityTargetSession; promptPathStyles?: Parameters<typeof buildPrompt>[1] }) {
             if (!enabled) {
                 return {
                     ok: false,
@@ -219,7 +225,8 @@ export function createAntigravitySessionBridge(config: { experimentalSessions?: 
             const session = context.targetSession;
             if (!servers.length)
                 await this.list(context.projectRoot);
-            const prompt = buildPrompt({ ...request, projectRoot: session.cwd });
+            const rooted = withAgentPathRoot(request, { projectRoot: session.cwd || context.projectRoot });
+            const prompt = buildPrompt(rooted, context.promptPathStyles);
             const result = await sendToAntigravityConversation({
                 session,
                 prompt,

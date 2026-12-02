@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { formatRefPath } from '../prompt-paths.js';
 
 /**
  * One argv entry after the CLI binary in a Terminal launcher.
@@ -182,16 +182,10 @@ export function buildLauncherFile(input: LauncherInput, platform: string = proce
  * plain text (no leading `@`) — it is a file pointer, not a source selection chip.
  *
  * @param {string} promptPath Absolute path of the written handoff file.
- * @param {string | undefined} pathRoot The CLI's working directory. Undefined only reaches `path.relative` in relative mode.
+ * @param {string | undefined} pathRoot Receiving CLI's working directory. An absent root leaves the path absolute.
  * @param {'relative' | 'absolute'} pathStyle How to present the path.
  * @returns {string} Path text for the short prompt line, with `/` separators.
  */
 export function formatHandoffPath(promptPath: string, pathRoot: string | undefined, pathStyle: 'relative' | 'absolute') {
-    if (pathStyle === 'absolute')
-        return path.resolve(promptPath).split(path.sep).join('/');
-    // `pathRoot` is the cwd string at runtime. The assertion is erased; `path.relative` still receives the original value.
-    const rel = path.relative(pathRoot as string, promptPath);
-    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel))
-        return rel.split(path.sep).join('/');
-    return path.resolve(promptPath).split(path.sep).join('/');
+    return formatRefPath(promptPath, pathRoot, pathStyle);
 }

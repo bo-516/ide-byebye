@@ -49,16 +49,17 @@ export abstract class DialogSend extends DialogClipboard {
      * Build the server payload for route resolution and agent dispatch.
      *
      * Boundary: screenshot capture can reject if the originally selected element disappeared; extra code references are
-     * serialized inline from the editor in cursor order, then validated server-side before prompt generation.
+     * paired with their positions in the serialized text so the server can render them for the receiving workspace.
      *
      * @param {string} agent App agent selected by the user.
      * @returns {Promise<Record<string, unknown>>} JSON payload for the send endpoint.
      */
     async buildPayload(agent: string) {
-        const { intent, references } = this.editor.serialize();
+        const { intent, references, inlineReferenceRanges } = this.editor.serialize();
         const payload: Record<string, unknown> = {
             pageUrl: location.href,
             intent,
+            inlineReferenceRanges,
             agent,
             applyMode: 'agent-edit',
             resume: true,
@@ -174,14 +175,17 @@ export abstract class DialogSend extends DialogClipboard {
     /**
      * Load app availability and session support, and hand both to the destination picker.
      *
-     * Boundary: availability is best-effort. Failed discovery keeps every destination listed as available and lets the
-     * send path report the adapter-specific error if the user submits.
+     * Boundary: only the dialog that started discovery may apply its result. Pinning keeps the same dialog element.
+     * On failure the menu keeps its existing rows and the new card stays hidden.
      *
      * @returns {Promise<void>} Resolves when availability has been applied or ignored.
      */
     async loadAgents() {
+        const dialog = this.dialogEl;
         try {
             const res = await this.api.agents();
+            if (this.dialogEl !== dialog)
+                return;
             this.availability = res.agents;
             this.sessions?.applyAgentList(res.agents);
             this.picker?.setAvailability(res.agents);
