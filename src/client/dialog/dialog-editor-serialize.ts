@@ -11,7 +11,7 @@ import type { InlineReferenceRange } from '../../shared/inline-reference-range.j
  */
 
 /**
- * Selection stored beside a mention. The editor only reads `inspPath`; the index signature matches the dialog's
+ * Selection stored beside a mention. The editor reads the path and optional instance key. Its index signature matches the dialog's
  * `ElementSelection` so a picked element can be stored and handed back without a cast.
  */
 export interface EditorSelection {

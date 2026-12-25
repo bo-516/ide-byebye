@@ -74,7 +74,7 @@ options. The two opt-in agents stay hidden until you set their key.
 | `qoderCli` | `qoder-cli` | on | Runs **Qoder CLI** (`qodercli`) in Terminal with the prompt and image attachments. |
 | `clipboard` | `clipboard` | on | The **Copy prompt** button. Never an Enter target. |
 | `file` | `file` | on | Writes the request as Markdown under `outputDir/requests/`. No button; reach it with `promptMode: 'file'`. |
-| `devinIde` | `devin-ide` | opt-in | Opens **Devin Desktop**, prompt in the Cascade composer. |
+| `devinIde` | `devin-ide` | opt-in | Prefills a new draft in **Devin Desktop** Agents view by default. |
 | `windsurfIde` | `windsurf-ide` | opt-in | Opens **Windsurf**, prompt in the Cascade composer. |
 
 ```js
@@ -97,8 +97,8 @@ reports a missing app.
 
 ### Shared options
 
-Every footer agent accepts these. The IDE agents (Antigravity IDE, Devin Desktop,
-Windsurf) ignore `openCommand` / `openArgs`, since their own CLI starts the app.
+Every footer agent accepts these. Antigravity IDE, Devin Desktop, and Windsurf
+ignore `openCommand` / `openArgs`.
 
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
@@ -290,16 +290,32 @@ in Terminal and attaches screenshots and pasted images with `--attachment`.
 | `permissionMode` / `model` (`qoderCli`) | — | `--permission-mode` / `--model`. |
 | `projectRoot` / `pathStyle` / `artifactPathStyle` / `promptUrlLimit` / `promptArgLimit` | | See above. |
 
-#### `agents.devinIde` and `agents.windsurfIde`
+#### `agents.devinIde`
 
-Opt-in. Opens the project with `devin-desktop` / `windsurf`, then delivers the
-prompt into the Cascade composer through a small bridge extension installed on
-first send (under `~/.devin/extensions` / `~/.windsurf/extensions`).
+Set `devinIde: true` to prefill a new draft in Agents view. Devin reuses an
+existing Agents window when available. Choose the draft's workspace in Devin.
+Set `devinIde: { view: 'ide' }` to prefill the IDE chat composer for the project.
+The IDE route installs a local bridge extension under `~/.devin/extensions`.
+Both views leave the prompt for you to send.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `command` | `devin-desktop` / `windsurf`, then the macOS app's CLI | CLI path. |
-| `submit` | `false` | `false` leaves the prompt in the composer; `true` starts a new conversation with it. Older Windsurf builds may not support `true`. |
+| `view` | `'agents'` | `'agents'` opens a new draft in Agents view. `'ide'` fills the IDE chat composer. |
+| `command` | `devin-desktop`, then the macOS app's CLI | CLI path for availability checks and opening the project in IDE view. |
+| `projectRoot` | project root | Root for prompt references and the folder opened in IDE view. |
+| `reuseWindow` / `newWindow` | Prefer the window for the project | IDE view only. Explicit `true` requests `--reuse-window` / `--new-window`. `newWindow` wins. |
+| `submit` | `false` | Leave off for manual submission. `true` returns an error. |
+
+#### `agents.windsurfIde`
+
+Opt-in. Opens the project with `windsurf`, then delivers the prompt into the
+Cascade composer through a small bridge extension installed on first send (under
+`~/.windsurf/extensions`).
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `command` | `windsurf`, then the macOS app's CLI | CLI path. |
+| `submit` | `false` | `false` leaves the prompt in the composer. `true` starts a new conversation with it. Older Windsurf builds may not support `true`. |
 | `reuseWindow` / `newWindow` | `false` | `--reuse-window` / `--new-window` (`newWindow` wins). |
 | `projectRoot` | project root | Folder the IDE opens. |
 

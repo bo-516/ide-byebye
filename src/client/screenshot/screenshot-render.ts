@@ -1,5 +1,5 @@
+import { cloneSvgUseDefinitions } from './screenshot-sprite.js';
 import {
-    cloneSvgUseDefinitions,
     copyBackgroundStyles,
     copyComputedStyles,
     isDocumentCaptureBoundary,

@@ -3,7 +3,7 @@ import { el, sourceReferenceLabel } from './dialog-utils.js';
 import { t } from '../lib/i18n.js';
 
 /**
- * Page selection for one extra reference. `inspPath` is the dedupe key; the index signature matches the dialog's
+ * Page selection for one extra reference. Source and public instance together identify one chip; the index signature matches the dialog's
  * `ElementSelection` so the host callback accepts this object.
  */
 interface PageSelection {
@@ -31,7 +31,7 @@ interface ReferenceConfig {
 interface ReferenceHost {
     captureIntentCursor?: () => Range | null;
     insertReference?: (item: { label: string; selection: PageSelection; range?: Range | null }) => void;
-    hasReference?: (inspPath: string) => boolean;
+    hasReference?: (selection: PageSelection) => boolean;
     resolveReferenceText?: (selection: PageSelection) => Promise<string | undefined>;
     setBackdropHidden: (hidden: boolean) => void;
     focusIntent: () => void;
@@ -183,7 +183,7 @@ export class DialogReferenceController {
     /**
      * Add a selected page element as an inline `@code` mention.
      *
-     * Boundary: duplicate `data-insp-path` values are ignored to avoid repeated mentions. The dialog is restored before
+     * Boundary: only duplicates of the same source and instance are ignored. The dialog is restored before
      * insertion so the editor regains focus, then the mention is dropped at the captured cursor in the typed text.
      *
      * @param {Record<string, unknown>} selection Browser selection collected by the reference picker.
@@ -194,7 +194,7 @@ export class DialogReferenceController {
             this.setPicking(false);
             return;
         }
-        if (this.host.hasReference?.(selection.inspPath)) {
+        if (this.host.hasReference?.(selection)) {
             this.setPicking(false);
             return;
         }
@@ -211,7 +211,7 @@ export class DialogReferenceController {
         }
         if (this.host.isOpen?.() === false)
             return;
-        if (this.host.hasReference?.(selection.inspPath)) {
+        if (this.host.hasReference?.(selection)) {
             this.setPicking(false);
             return;
         }

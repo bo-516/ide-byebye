@@ -118,6 +118,8 @@
   "packageManager": "pnpm@11.7.0",
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node --import tsx scripts/prune-declarations.ts && node --import tsx scripts/build-single-file.ts",
+    "demo:file": "node scripts/ensure-dist.mjs && node --import tsx scripts/standalone/export.ts",
+    "demo:html": "node scripts/ensure-dist.mjs && node --import tsx scripts/standalone/serve.ts",
     "test": "node scripts/ensure-demo-deps.mjs && node scripts/ensure-dist.mjs && node --import tsx --test --test-reporter=tap 'src/**/*.test.ts' demo/matrix/matrix.test.ts",
     "test:unit": "node scripts/ensure-dist.mjs && node --import tsx --test --test-reporter=tap 'src/**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.test.json --noEmit",
@@ -138,12 +140,14 @@
     "@vue/compiler-dom": "^3.5.39",
     "code-inspector-plugin": "1.6.2",
     "eslint": "^10.11.0",
+    "parse5": "8.0.0",
     "pug": "^3.0.4",
     "rolldown": "^1.0.0-rc.12",
     "svelte": "^5.57.1",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2",
-    "typescript-eslint": "^8.71.0"
+    "typescript-eslint": "^8.71.0",
+    "vue": "3.5.39"
   },
   "peerDependencies": {
     "@vue/compiler-dom": ">=3",

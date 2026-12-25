@@ -4,7 +4,7 @@ import { DIALOG_EDITOR_STYLE_TEXT } from './dialog-editor-style.js';
  * DIALOG_REFERENCE_STYLE_TEXT: source-owned styles for the dialog's mention chips.
  *
  * Purpose: the click-selected element is a pinned, non-removable context chip (dimmed directory, emphasized file name,
- * line-range tag) and supplementary `@code` references are inline atomic mentions (file name + range only; the full
+ * line-range and instance tags) and supplementary `@code` references are inline atomic mentions (file name + range only; the full
  * path stays in the chip's title) that keep their position in the typed text.
  * Boundary: `installDialogReferenceStyle` appends this after `DIALOG_EDITOR_STYLE_TEXT`, inside the plugin shadow root
  * after `STYLE_TEXT`, because it reads the design tokens and icon masks declared there; installing it elsewhere has no
@@ -55,6 +55,9 @@ export const DIALOG_REFERENCE_STYLE_TEXT = `
 }
 .cii-mention-range {
   flex: none;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 500 11px/1 var(--cii-mono);
   opacity: 0.75;
 }

@@ -2,8 +2,8 @@
  * Build `dist/` before `npm test` when the published bundle is missing or older than `src/`.
  *
  * Purpose: demo configs import `../../dist/...`, never TypeScript source. The matrix and the unit
- * suite both load that bundle. Skips the build when `dist/client.js` exists and `dist/index.js` is
- * at least as new as every file under `src/`.
+ * suite both load that bundle. Both browser distributions must exist and the build must include
+ * current source files and standalone helpers.
  *
  * Boundary: invokes the package `build` script (clean `tsc` + client bundle). Does not watch.
  */
@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distIndex = path.join(packageRoot, 'dist', 'index.js');
 const distClient = path.join(packageRoot, 'dist', 'client.js');
+/** Public browser entry required even when the plugin bundle already exists. */
+const standalone = path.join(packageRoot, 'dist', 'standalone.js');
 const srcDir = path.join(packageRoot, 'src');
 
 /**
@@ -37,12 +39,12 @@ function newestMtime(dir) {
     return max;
 }
 
-const missing = !fs.existsSync(distClient) || !fs.existsSync(distIndex);
-const stale = !missing && newestMtime(srcDir) > fs.statSync(distIndex).mtimeMs;
+const missing = !fs.existsSync(distClient) || !fs.existsSync(standalone) || !fs.existsSync(distIndex);
+const stale = !missing && Math.max(newestMtime(srcDir), newestMtime(path.join(packageRoot, 'scripts', 'standalone'))) > fs.statSync(distIndex).mtimeMs;
 if (!missing && !stale)
     process.exit(0);
 
-console.log(`[test] ${missing ? 'dist/client.js missing' : 'src/ is newer than dist/index.js'} — npm run build`);
+console.log(`[test] ${missing ? 'browser bundle missing' : 'src/ is newer than dist/index.js'} — npm run build`);
 const build = spawnSync('npm', ['run', 'build'], {
     cwd: packageRoot,
     stdio: 'inherit',
@@ -50,7 +52,7 @@ const build = spawnSync('npm', ['run', 'build'], {
 });
 if ((build.status ?? 1) !== 0)
     process.exit(build.status ?? 1);
-if (!fs.existsSync(distClient)) {
-    console.error('[test] build finished but dist/client.js is still missing');
+if (!fs.existsSync(distClient) || !fs.existsSync(standalone)) {
+    console.error('[test] build finished but a generated bundle is still missing');
     process.exit(1);
 }

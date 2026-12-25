@@ -142,6 +142,31 @@ Then:
 - To attach interaction recordings, run `npm i -D @rrweb/record @rrweb/replay` and set `recording: true`.
 - Requires Node `^20.19.0` or `>=22.12.0`.
 
+## Open a local HTML file
+
+Place this script after the page content and before mounting Vue. For offline use, save the script beside the HTML file and use `./standalone.js`.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/ide-byebye@latest/dist/standalone.js"></script>
+```
+
+Double-click the file and ⌘-click or Ctrl-click an element. The script runs only on `file://` pages. It starts in light mode with Codex App selected. Optional attributes include `data-theme="auto"`, `data-locale="en"` and `data-agent="claude-app"`. Ordinary HTML uses the absolute file path and a structural selector.
+
+For exact line numbers, move the include into `<head>` and put trusted body markup in the following template. Start the adjacent inline script with `IdeByebye.mount()`.
+
+```html
+<body>
+  <script type="text/html" data-insp-template>
+    <main id="app">
+      <button>OK</button>
+    </main>
+  </script>
+  <script>IdeByebye.mount()</script>
+</body>
+```
+
+Each reload recalculates positions in the current template. Browsers that omit the inline caller location fall back to structural selectors. Keep application scripts outside the template and mount Vue after `IdeByebye.mount()`. Give repeated rows a stable, unique `:data-insp-item="row.id"` using 1–64 ASCII letters, digits, underscores or hyphens. Use only public identifiers because they appear in prompts.
+
 ## Use it
 
 1. **Pick.** Hold ⌘ (Ctrl on Windows and Linux) and click an element, or press `Alt+Shift+I`.
@@ -169,7 +194,7 @@ their own source, not to `<body>`.
 | Devin CLI | on | Terminal, submitted | ✓ resumes the session |
 | Antigravity IDE | on | Agent input, prefilled | experimental |
 | Antigravity | on | Desktop composer, prefilled | — |
-| Devin Desktop | opt-in | Cascade composer, prefilled | — |
+| Devin Desktop | opt-in | Agents view draft by default, [IDE view composer](./CONFIGURATION.md#agentsdevinide) optional | — |
 | Windsurf | opt-in | Cascade composer, prefilled | — |
 | Your own client | opt-in | `postMessage` or HTTP into an app that's already running | — |
 

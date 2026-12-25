@@ -16,6 +16,8 @@ export interface AgentMenuHooks {
 export interface AgentMenuView {
     expanded: boolean;
     tip: boolean;
+    /** Show the file-mode installation caveat instead of server configuration advice. */
+    file?: boolean;
 }
 
 /** One keyboard stop: a destination row (`row`) or the "More agents" toggle (`row: null`). */
@@ -134,17 +136,18 @@ function moreToggleEl(count: number, expanded: boolean, onToggle: () => void): {
 }
 
 /**
- * The dismissible one-line tip: how to pin, and the option that sets the default.
+ * Dismissible pinning tip, or a reminder that a file cannot check app installation.
+ * @param file Whether to show the standalone message. Omission keeps the hosted pinning tip.
  *
  * Boundary: the template comes from i18n with `{pin}` / `{option}` tokens; text pieces go through text nodes, the
  * tokens become a glyph and a `<code>` element, so no translated string is parsed as markup.
  *
  * @param {() => void} onDismiss Close action. @returns {HTMLElement} Tip element.
  */
-function pinTipEl(onDismiss: () => void): HTMLElement {
+function pinTipEl(onDismiss: () => void, file = false): HTMLElement {
     const tip: HTMLElement = el('div', 'cii-agent-tip');
     const text: HTMLElement = el('span', 'cii-agent-tip-text');
-    for (const part of t('agent.menu.pinTip').split(TIP_TOKEN)) {
+    for (const part of t(file ? 'agent.file.tip' : 'agent.menu.pinTip').split(TIP_TOKEN)) {
         if (part === '{pin}') {
             const glyph: HTMLElement = el('i', 'cii-agent-tip-pin');
             glyph.setAttribute('aria-hidden', 'true');
@@ -188,7 +191,7 @@ export function setAgentMenuExpanded(menuEl: HTMLElement, parts: AgentMenuParts,
  * @param {HTMLElement} menuEl Menu container, already in the dialog.
  * @param {AgentMenuRow[]} rows Rows from `agentMenuRows`, in catalog order.
  * @param {AgentMenuHooks} hooks Row actions.
- * @param {AgentMenuView} view Whether the folded section is open and whether the tip is shown.
+ * @param {AgentMenuView} view Whether to expand the list and which tip, if any, to show.
  * @returns {AgentMenuParts} Keyboard stops in DOM order (pinned, folded, toggle) and the folding nodes.
  */
 export function fillAgentMenu(menuEl: HTMLElement, rows: AgentMenuRow[], hooks: AgentMenuHooks, view: AgentMenuView): AgentMenuParts {
@@ -205,7 +208,7 @@ export function fillAgentMenu(menuEl: HTMLElement, rows: AgentMenuRow[], hooks: 
     if (!folding) {
         addRows(rows, menuEl, false);
         if (view.tip)
-            menuEl.append(pinTipEl(hooks.onDismissTip));
+            menuEl.append(pinTipEl(hooks.onDismissTip, view.file));
         return { entries, region: null, inner: null, list: null, toggle: null };
     }
     addRows(pinned, menuEl, false);
@@ -220,7 +223,7 @@ export function fillAgentMenu(menuEl: HTMLElement, rows: AgentMenuRow[], hooks: 
     entries.push({ button: toggle.button, row: null, folded: false });
     menuEl.append(region, el('div', 'cii-menu-sep'), toggle.item);
     if (view.tip)
-        menuEl.append(pinTipEl(hooks.onDismissTip));
+        menuEl.append(pinTipEl(hooks.onDismissTip, view.file));
     const parts = { entries, region, inner, list, toggle: toggle.button };
     setAgentMenuExpanded(menuEl, parts, view.expanded);
     return parts;

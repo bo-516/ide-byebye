@@ -24,6 +24,7 @@ export abstract class DialogShell extends DialogPins {
      * turned off in plugin config are never offered (including `clipboard`, which backs Copy); with no destination at
      * all, the picker and Send hide and Copy becomes the primary action. A tap or click on the scrim closes the dialog
      * only once the gesture has ended (`bindScrimDismiss`), so no part of it falls through to the page.
+     * Local files expose screenshots and the reference folder, omitting session and server-backed tools.
      * @param {ElementSelection | null} _selection Current primary selection, intentionally unused by static layout.
      * @returns {void}
      */
@@ -65,6 +66,8 @@ export abstract class DialogShell extends DialogPins {
         const screenshotPreviewEl = el('div', 'cii-screenshot-preview');
         this.screenshots.attachPreview(screenshotPreviewEl);
         body.append(screenshotPreviewEl);
+        if (this.config.fileDownloads)
+            body.append(this.config.fileDownloads.render());
         const recordingPreviewEl = el('div', 'cii-screenshot-preview cii-recording-preview');
         this.recordings.attachPreview(recordingPreviewEl);
         body.append(recordingPreviewEl);
@@ -82,13 +85,15 @@ export abstract class DialogShell extends DialogPins {
         const tools = el('div', 'cii-footer-tools');
         tools.append(this.references.renderButton());
         tools.append(this.screenshots.renderPicker());
-        tools.append(this.styles.renderButton());
-        const stateButton = this.componentState.renderButton();
-        if (stateButton)
-            tools.append(stateButton);
-        const recordButton = this.recordings.renderButton();
-        if (recordButton)
-            tools.append(recordButton);
+        if (!this.config.fileDownloads) {
+            tools.append(this.styles.renderButton());
+            const stateButton = this.componentState.renderButton();
+            if (stateButton)
+                tools.append(stateButton);
+            const recordButton = this.recordings.renderButton();
+            if (recordButton)
+                tools.append(recordButton);
+        }
         const actions = el('div', 'cii-send-group');
         this.actionButtons = new Map();
         // Clipboard is a first-class action: it copies the assembled prompt so the user can paste it into any AI, with
@@ -105,7 +110,8 @@ export abstract class DialogShell extends DialogPins {
             this.actionButtons.set('clipboard', clipboardButton);
             actions.append(clipboardButton);
         }
-        this.sessions.attach(dialog);
+        if (!this.config.filePreview)
+            this.sessions.attach(dialog);
         actions.append(this.picker.render());
         const sendButton = el('button', 'cii-send-btn');
         sendButton.type = 'button';
@@ -132,7 +138,8 @@ export abstract class DialogShell extends DialogPins {
         this.setHostInteractive(true);
         // Reflect any persisted style selection in the body preview before measuring: rendered after `positionDialog`,
         // the chip grew the panel past the height it was clamped with and pushed its bottom edge off-screen.
-        this.styles.updatePreview();
+        if (!this.config.fileDownloads)
+            this.styles.updatePreview();
         this.positionDialog(dialog, this.anchor);
         document.addEventListener('keydown', this.keyHandler, true);
         this.parent.addEventListener('keydown', this.keyHandler, true);

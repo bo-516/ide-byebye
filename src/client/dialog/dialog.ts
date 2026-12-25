@@ -14,6 +14,7 @@ export class Dialog extends DialogShell {
      * Open the intent dialog for the initial page selection.
      * Boundary: each open call resets transient screenshots and extra references. Existing dialogs are closed first so
      * event listeners and pending captures from the previous selection cannot leak into the new request.
+     * A file preview starts with no scopes to prevent unintended downloads from a previous selection.
      * @param {ElementSelection} selection Browser selection collected from the picked element.
      * @param {Element | null | undefined} selectedElement Source-mapped element used for route resolution and dialog positioning.
      * @param {DialogAnchor | null | undefined} anchor Optional viewport click point.
@@ -28,7 +29,7 @@ export class Dialog extends DialogShell {
         this.selectedElement = selectedElement ?? null;
         this.screenshotElement = screenshotElement ?? this.selectedElement;
         this.anchor = anchor ?? anchorFromElement(this.selectedElement);
-        this.screenshots.reset();
+        this.screenshots.reset(!this.config.fileDownloads);
         this.recordings.reset();
         this.references.reset();
         this.styles.reset();

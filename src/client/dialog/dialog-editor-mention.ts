@@ -1,3 +1,4 @@
+import { instanceKey } from '../../shared/reference-text.js';
 import { el } from './dialog-utils.js';
 import { splitMentionLabel } from './dialog-mention-label.js';
 import { t } from '../lib/i18n.js';
@@ -10,8 +11,9 @@ import { t } from '../lib/i18n.js';
  * refId, so no objects are stuffed into DOM attributes.
  */
 
-/** Chip options. `static` chips have no remove button; `onRemove` is ignored when `static` is set. */
+/** Chip options including the optional public instance key. `static` chips have no remove button; `onRemove` is ignored when `static` is set. */
 export interface MentionOptions {
+    item?: unknown;
     refId?: string;
     inspPath?: string;
     static?: boolean;
@@ -42,7 +44,7 @@ export function displayMentionLabel(label: unknown): string {
  * `.cii-mention-range` tag (omitted without a range) so the stylesheet can dim, emphasize, or hide each part.
  * Boundary: the node only handles display and remove interaction; the full prompt-facing label lives in `data-label`
  * (what serialization reads) and the selection data is kept by the caller in an external Map keyed by refId, so no
- * objects are stuffed into DOM attributes. A missing label renders an empty chip.
+ * objects are stuffed into DOM attributes. Instance badges are display-only; serialized labels keep their original offsets.
  *
  * @param {string} label Reference label (with `@`).
  * @param {MentionOptions} [options] Chip behavior config. Omitted means a removable chip with no ids.
@@ -67,6 +69,10 @@ export function createMentionElement(label: string, options: MentionOptions = {}
     chip.append(el('span', 'cii-mention-icon'), labelEl);
     if (parts.lines)
         chip.append(el('span', 'cii-mention-range', parts.lines));
+
+    const key = instanceKey(options.item);
+    if (key)
+        chip.append(el('span', 'cii-mention-range', key));
 
     if (!options.static) {
         const remove = el('button', 'cii-mention-remove', '×');

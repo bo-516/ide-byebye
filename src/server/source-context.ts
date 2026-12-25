@@ -14,7 +14,7 @@ import { extractVueFromCode } from './ast/vue-locator.js';
  * (callers must not assume AST extraction will succeed for those).
  *
  * @param {string} file Absolute or relative path (only the extension is used).
- * @returns {'tsx'|'jsx'|'ts'|'js'|'vue'|'svelte'|'unknown'}
+ * @returns {'tsx'|'jsx'|'ts'|'js'|'vue'|'svelte'|'html'|'unknown'}
  */
 export function detectLanguage(file: string) {
     const ext = path.extname(file).toLowerCase();
@@ -31,6 +31,8 @@ export function detectLanguage(file: string) {
         case '.mjs':
         case '.cjs':
             return 'js';
+        case '.html':
+            return 'html';
         case '.vue':
             return 'vue';
         case '.svelte':
@@ -54,7 +56,8 @@ const LOCATOR_FIELDS = [
 /**
  * Run the AST locator that matches the file language.
  *
- * Boundary: `.vue` → `@vue/compiler-dom`, `.svelte` → the project's `svelte/compiler`, everything else → the oxc JSX
+ * Boundary: standalone HTML keeps its stamped line and context window. No JSX parsing for HTML documents.
+ * `.vue` → `@vue/compiler-dom`, `.svelte` → the project's `svelte/compiler`, everything else → the oxc JSX
  * locator (JS/TS files without JSX simply report `astError`). Locators may throw on catastrophic input; the caller
  * converts that into `astError`.
  *
@@ -65,6 +68,8 @@ const LOCATOR_FIELDS = [
  */
 function runLocator(language: string, input: { file: string, code: string, line: number, column: number, maxContextLines: number, maxComponentLines: number }) {
     const { file, code, line, column, maxContextLines, maxComponentLines } = input;
+    if (language === 'html')
+        return {};
     if (language === 'vue')
         return extractVueFromCode(code, line, column, maxComponentLines, extractJsxFromCode, file);
     if (language === 'svelte')

@@ -71,7 +71,7 @@ monorepo 里，与其设 `pathStyle: 'absolute'`，不如把 Agent 的 `projectR
 | `qoderCli` | `qoder-cli` | 开启 | 在 Terminal 运行 **Qoder CLI**（`qodercli`）并挂载截图附件。 |
 | `clipboard` | `clipboard` | 开启 | **复制 Prompt** 按钮。永远不是 Enter 目标。 |
 | `file` | `file` | 开启 | 把请求写成 Markdown 放到 `outputDir/requests/`。没有按钮，用 `promptMode: 'file'` 触发。 |
-| `devinIde` | `devin-ide` | 需开启 | 打开 **Devin Desktop**，prompt 放进 Cascade 输入框。 |
+| `devinIde` | `devin-ide` | 需开启 | 默认预填 **Devin Desktop** Agents view 的新草稿。 |
 | `windsurfIde` | `windsurf-ide` | 需开启 | 打开 **Windsurf**，prompt 放进 Cascade 输入框。 |
 
 ```js
@@ -93,8 +93,8 @@ Cursor）始终可点，没装 App 时由系统报错。
 
 ### 共用选项
 
-所有页脚 Agent 都接受这些选项。IDE 类 Agent（Antigravity IDE、Devin Desktop、Windsurf）
-忽略 `openCommand` / `openArgs`，由它们自己的 CLI 启动应用。
+所有页脚 Agent 都接受这些选项。Antigravity IDE、Devin Desktop 和 Windsurf 忽略
+`openCommand` / `openArgs`。
 
 | 选项 | 类型 | 默认 | 作用 |
 | --- | --- | --- | --- |
@@ -270,14 +270,28 @@ WorkBuddy 5.11 起，只有已有分组指向该项目目录时才会保留这�
 | `permissionMode` / `model`（`qoderCli`） | — | `--permission-mode` / `--model`。 |
 | `projectRoot` / `pathStyle` / `artifactPathStyle` / `promptUrlLimit` / `promptArgLimit` | | 见上文。 |
 
-#### `agents.devinIde` 与 `agents.windsurfIde`
+#### `agents.devinIde`
 
-需开启。用 `devin-desktop` / `windsurf` 打开项目，再通过第一次发送时安装的小型桥接扩展
-（位于 `~/.devin/extensions` / `~/.windsurf/extensions`）把 prompt 放进 Cascade 输入框。
+设为 `devinIde: true` 后，prompt 会预填到 Agents view 的新草稿。Devin 会优先复用已有的
+Agents 窗口，草稿的工作区在 Devin 里选择。设为 `devinIde: { view: 'ide' }` 可预填对应项目的
+IDE 聊天输入框，此模式会在 `~/.devin/extensions` 下安装本地桥接扩展。两种模式都由你手动提交。
 
 | 选项 | 默认 | 作用 |
 | --- | --- | --- |
-| `command` | `devin-desktop` / `windsurf`，其次 macOS App 里的 CLI | CLI 路径。 |
+| `view` | `'agents'` | `'agents'` 在 Agents view 打开新草稿。`'ide'` 预填 IDE 聊天输入框。 |
+| `command` | `devin-desktop`，其次 macOS App 里的 CLI | 检查应用是否可用，以及在 IDE view 打开项目的 CLI 路径。 |
+| `projectRoot` | 项目根 | prompt 引用的基准目录，也是 IDE view 打开的文件夹。 |
+| `reuseWindow` / `newWindow` | 优先复用该项目的窗口 | 仅用于 IDE view。设为 `true` 时分别对应 `--reuse-window` / `--new-window`，`newWindow` 优先。 |
+| `submit` | `false` | 默认手动提交。设为 `true` 会报错。 |
+
+#### `agents.windsurfIde`
+
+需开启。用 `windsurf` 打开项目，再通过第一次发送时安装的小型桥接扩展
+（位于 `~/.windsurf/extensions`）把 prompt 放进 Cascade 输入框。
+
+| 选项 | 默认 | 作用 |
+| --- | --- | --- |
+| `command` | `windsurf`，其次 macOS App 里的 CLI | CLI 路径。 |
 | `submit` | `false` | `false` 只把 prompt 放进输入框；`true` 用它开一个新对话。较老的 Windsurf 可能不支持 `true`。 |
 | `reuseWindow` / `newWindow` | `false` | `--reuse-window` / `--new-window`（`newWindow` 优先）。 |
 | `projectRoot` | 项目根 | IDE 打开的文件夹。 |

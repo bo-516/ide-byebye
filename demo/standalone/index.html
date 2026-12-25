@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Forma</title>
+  <script src="/vue.global.js"></script>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:var(--cii-print-text); background:var(--cii-paper); font:15px system-ui,sans-serif }
+    [v-cloak] { display:none }
+    header,main { max-width:1260px; margin:auto; padding:0 5vw }
+    header,nav,button,.tools,.info,.hint,.brand,.modal-head { display:flex; align-items:center }
+    header,.tools,.info,.modal-head { justify-content:space-between }
+    header { padding-block:34px 30px; border-bottom:1px solid var(--cii-print-rule) }
+    .brand { gap:9px; font:bold 33px/1 Arial,sans-serif; letter-spacing:-1.8px }
+    .brand svg { width:34px; fill:var(--cii-print-text) }
+    .brand small { border-left:1px solid var(--cii-print-rule); margin-left:9px; padding-left:17px;
+      color:var(--cii-print-muted); font:500 14px system-ui; letter-spacing:1px }
+    .hint { gap:9px; color:var(--cii-print-muted); font-size:13px }
+    .hint svg { width:18px; color:var(--cii-print-text) }
+    .touch { display:none }
+    .tools { margin:32px 0 23px }
+    button { cursor:pointer; padding:0; border:0; background:none; color:inherit; font:inherit; gap:8px }
+    button:hover { color:var(--cii-print-text) }
+    button:focus-visible { outline:3px solid var(--cii-pigment-blue); outline-offset:3px }
+    nav { gap:24px }
+    nav button { color:var(--cii-print-muted); font-weight:500; font-size:17px }
+    nav button[aria-pressed="true"] { color:var(--cii-print-text); font-weight:700 }
+    nav span { background:var(--cii-print-quiet); padding:3px 7px; border-radius:6px; font:12px monospace }
+    nav [aria-pressed="true"] span { background:var(--cii-print-text); color:var(--cii-print-inverse) }
+    .order { font-size:13px; color:var(--cii-print-muted); padding-block:6px }
+    .order svg { width:17px }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px 24px; padding-bottom:70px }
+    .art { width:100%; display:block; border-radius:10px; overflow:hidden; cursor:zoom-in }
+    svg { display:block; pointer-events:none }
+    .art svg { width:100%; transition:transform .35s ease }
+    .art:hover svg { transform:scale(1.035) }
+    .info { margin-top:11px }
+    h2 { font-size:16px; margin:0; font-weight:600; letter-spacing:.5px }
+    h2 small { color:var(--cii-print-muted); font:12px ui-monospace,monospace; margin-right:11px }
+    .heart,.close { padding:7px; border-radius:50%; color:var(--cii-print-muted); margin-right:-4px }
+    .heart:hover,.close:hover { background:var(--cii-print-quiet) }
+    .heart svg,.close svg { width:20px; fill:none; stroke:currentColor; stroke-width:1.7 }
+    .heart[aria-pressed="true"] svg { fill:var(--cii-pigment-red); stroke:var(--cii-pigment-red) }
+    .empty { padding-top:14vh; text-align:center; color:var(--cii-print-muted) }
+    .modal { position:fixed; inset:0; background:var(--cii-paper-scrim); display:grid; place-items:center; backdrop-filter:blur(6px) }
+    .panel { width:min(90vw,90vh,850px); background:var(--cii-paper); padding:18px; border-radius:16px }
+    .modal-head { margin-bottom:12px }
+    .panel .art { cursor:zoom-out }
+    @media (max-width:850px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+    @media (max-width:600px) {
+      header { padding-block:22px; align-items:start; flex-direction:column; gap:14px }
+      .grid { grid-template-columns:1fr; row-gap:22px }
+      .tools { margin:20px 0 } nav { gap:14px } nav button { font-size:15px }
+    }
+    @media (pointer:coarse) { .desktop { display:none } .touch { display:inline } }
+    @media (prefers-reduced-motion:reduce) { .art:hover svg { transform:none } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M17 0h6v13l9-9 4 4-9 9h13v6H27l9 9-4 4-9-9v13h-6V27l-9 9-4-4 9-9H0v-6h13L4 8l4-4 9 9Z"/>
+      </svg>
+      Forma
+      <small id="title"></small>
+    </div>
+    <div class="hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+        <path d="m8 8 14 5-6 2 4 5-2 2-5-5-2 6Z M4 4l-2-2M8 4V1M4 8H1M12 5l2-2M5 12l-2 2"/>
+      </svg>
+      <span class="desktop"></span><span class="touch"></span>
+    </div>
+  </header>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/></filter>
+      <path id="wave" d="M-70 90Q12 0 100 90T270 90T440 90T610 90" fill="none" stroke="var(--cii-pigment-cream)" stroke-width="16"/>
+      <path id="petal" fill="var(--cii-pigment-green)" d="M0 0C-110-12-143-137-55-130C-42-182 35-180 51-130C141-137 108-14 0 0Z"/>
+      <path id="leaf" fill="var(--cii-pigment-lime)" d="M0 0Q-6-126-146-114Q-142 8 0 0"/>
+      <g id="sunset">
+        <rect width="480" height="340" fill="var(--cii-pigment-cream)"/>
+        <circle cx="244" cy="169" r="135" fill="var(--cii-pigment-red)"/>
+        <path d="M0 318h48v-22h48v-22h48v-22h48v-22h48v-22h48v-22h48v-22h48v-22h48v-22h48v220H0Z" fill="var(--cii-pigment-black)"/>
+        <path d="m79 88 10 2 6 8q3-13 14-20l-14 6-6 8Z" fill="var(--cii-pigment-black)"/>
+      </g>
+      <g id="tide">
+        <rect width="480" height="340" fill="var(--cii-pigment-blue)"/>
+        <g transform="rotate(-29 240 170) scale(1.14) translate(-30 -25)">
+          <use href="#wave" y="-108"/><use href="#wave" y="-72"/><use href="#wave" y="-36"/>
+          <use href="#wave"/><use href="#wave" y="36"/><use href="#wave" y="72"/><use href="#wave" y="108"/>
+          <use href="#wave" y="144"/><use href="#wave" y="180"/><use href="#wave" y="216"/><use href="#wave" y="252"/>
+        </g>
+      </g>
+      <g id="bloom">
+        <rect width="480" height="340" fill="var(--cii-pigment-pink)"/>
+        <g transform="translate(223 163) rotate(17) scale(.91)" fill="var(--cii-pigment-green)">
+          <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+          <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+          <ellipse rx="55" ry="48" fill="var(--cii-pigment-lemon)"/>
+        </g>
+      </g>
+      <g id="rhythm">
+        <rect width="480" height="340" fill="var(--cii-pigment-lemon)"/>
+        <g fill="none" stroke="var(--cii-pigment-black)" stroke-width="26">
+          <path d="M-40 370 100 120Q160 10 220 120L315 290Q368 392 425 290L520 125"/>
+          <path d="M-85 370 66 100Q160-67 254 100L349 270Q368 306 391 270L520 45"/>
+          <path d="M5 370 134 140Q160 95 186 140L303 350M-132 370 32 80Q160-151 288 80L370 230 520-34"/>
+          <path d="M53 370 160 184 267 370"/>
+        </g>
+      </g>
+      <g id="grove">
+        <rect width="480" height="340" fill="var(--cii-pigment-green)"/>
+        <g transform="translate(240 300)" fill="var(--cii-pigment-lime)">
+          <use href="#leaf"/><use href="#leaf" transform="scale(-1 1)"/>
+          <use href="#leaf" y="-82"/><use href="#leaf" y="-82" transform="scale(-1 1)"/>
+          <use href="#leaf" y="-164"/><use href="#leaf" y="-164" transform="scale(-1 1)"/>
+        </g>
+      </g>
+      <g id="orbit">
+        <rect width="480" height="340" fill="var(--cii-pigment-sky)"/>
+        <circle cx="240" cy="170" r="126" fill="var(--cii-pigment-cream)"/>
+        <g transform="translate(240 170) rotate(-32)" fill="none" stroke="var(--cii-pigment-red)" stroke-width="11">
+          <ellipse rx="215" ry="80"/><ellipse rx="185" ry="62"/><ellipse rx="150" ry="44"/>
+          <circle cx="-60" cy="-76" r="28" fill="var(--cii-pigment-red)"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+  <main id="app" v-cloak @keydown.esc="active = null">
+    <div class="tools">
+      <nav>
+        <button :aria-pressed="!favorites" @click="favorites = false">{{ copy.all }} <span>{{ prints.length }}</span></button>
+        <button :aria-pressed="favorites" @click="favorites = true">{{ copy.saved }} <span>{{ saved.length }}</span></button>
+      </nav>
+      <button class="order" @click="prints.reverse()" :disabled="visible.length < 2">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 17V3L2 7M14 3v14l4-4"/></svg>
+        {{ copy.reverse }}
+      </button>
+    </div>
+    <p class="empty" v-if="!visible.length">{{ copy.empty }}</p>
+    <div class="grid">
+      <article v-for="print in visible" :key="print.id" :data-insp-item="print.id">
+        <button class="art" :aria-label="copy.view + copy[print.id]" @click="active = print">
+          <svg viewBox="0 0 480 340"><use :href="'#' + print.id"/><rect width="480" height="340" filter="url(#grain)" opacity=".25"/></svg>
+        </button>
+        <div class="info">
+          <h2><small>{{ print.no }}</small>{{ copy[print.id] }}</h2>
+          <button class="heart" :aria-pressed="print.saved" :aria-label="(print.saved ? copy.remove : copy.save) + copy[print.id]" @click="print.saved = !print.saved">
+            <svg viewBox="0 0 24 24"><path d="M12 21 3.8 13C-3 5.8 6.2-.5 12 6.5 17.8-.5 27 5.8 20.2 13Z"/></svg>
+          </button>
+        </div>
+      </article>
+    </div>
+    <div v-if="active" class="modal" @click.self="active = null">
+      <section class="panel" :data-insp-item="active.id" role="dialog" :aria-label="copy[active.id]">
+        <div class="modal-head">
+          <h2>{{ copy[active.id] }}</h2>
+          <button class="close" :aria-label="copy.close" @click="active = null"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+        </div>
+        <button class="art" :aria-label="copy.close" @click="active = null">
+          <svg viewBox="0 0 480 340"><use :href="'#' + active.id"/><rect width="480" height="340" filter="url(#grain)" opacity=".25"/></svg>
+        </button>
+      </section>
+    </div>
+  </main>
+  <script>
+    /** Trusted preview labels, localized separately from the artwork. */
+    const copy = window.gallery;
+    document.querySelector('#title').textContent = copy.title;
+    document.querySelector('.desktop').textContent = copy.hint;
+    document.querySelector('.touch').textContent = copy.touch;
+    /** Stable public ids link the SVG, translated caption and picked Vue instance after reordering. */
+    const prints = ['sunset', 'tide', 'bloom', 'rhythm', 'grove', 'orbit'].map((id, i) => ({
+      id, no: String(i + 1).padStart(2, '0'), saved: id === 'tide' || id === 'grove',
+    }));
+    Vue.createApp({
+      data: () => ({ copy, prints, favorites: false, active: null }),
+      computed: {
+        saved() { return this.prints.filter(print => print.saved) },
+        visible() { return this.favorites ? this.saved : this.prints },
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>

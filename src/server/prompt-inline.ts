@@ -1,10 +1,9 @@
+import { renderInlineReferences, type Mention } from '../shared/inline-reference-range.js';
+import { instanceReference, instanceSelector } from '../shared/reference-text.js';
 import { buildPromptReferenceLines, type PromptRequest } from './prompt-references.js';
 
 /** Plain path settings plus an optional half-open UTF-16 intent boundary for a size-limited file pointer. */
 type PromptPartOptions = NonNullable<Parameters<typeof buildPromptReferenceLines>[1]> & { intentEnd?: number };
-
-/** A chip's half-open UTF-16 offsets and the index of its independently rendered destination. */
-type Mention = { start: number; end: number; index: number };
 
 /** All spellings of the same rendered reference share one allowance for matching the submitted selections. */
 type LegacyTarget = { index: number; count: number; matches: Mention[] };
@@ -70,9 +69,10 @@ function legacyRequestMentions(request: PromptRequest, text: string, refs: strin
 }
 
 /**
- * Build the destination-specific intent and the references that still belong in its header.
+ * Resolve destination labels and legacy mentions before applying the shared inline renderer.
  * Boundary: current clients supply validated offsets only for supplementary chips. Their text may use a basename
  * fallback or an outdated range; replace it from the corresponding resolved source, leaving all typed prose intact.
+ * Keyed supplementary links keep their instance before deduplication. The primary keeps its separate key.
  * Older clients carry only text, so ambiguous labels stay in the prose and their destinations remain in the header.
  * @param request Resolved request. inspectorRoot preserves the original root when delivery changes projectRoot.
  * @param options Destination path styles and optional intentEnd for a shortened pointer. A cut inside a chip
@@ -85,27 +85,12 @@ export function buildPromptParts(request: PromptRequest, options: PromptPartOpti
     const text = String(request.intent ?? '');
     const ranges = request.inlineReferenceRanges;
     const primaryCount = request.selection && request.source ? 1 : 0;
-    const inlineRefs = new Set<string>();
     const mentions = ranges === undefined
         ? legacyRequestMentions(request, text, refs, markdown !== undefined)
         : ranges.map(([start, end], index) => ({ start, end, index: index + primaryCount }));
-    let end = options.intentEnd ?? text.length;
-    let offset = 0;
-    let intent = '';
-    for (const mention of mentions) {
-        const target = refs[mention.index];
-        if (!target || mention.start < offset || mention.end > text.length)
-            continue;
-        if (mention.end > end) {
-            end = Math.min(end, mention.start);
-            break;
-        }
-        intent += text.slice(offset, mention.start) + target;
-        inlineRefs.add(target);
-        offset = mention.end;
-    }
-    intent = (intent + text.slice(offset, end)).trim();
-    if (intent && end < text.length)
-        intent += '…';
-    return { refs: [...new Set(refs)].filter((ref) => !inlineRefs.has(ref)), intent };
+    const selector = instanceSelector(request.selection?.item);
+    const header = refs.map((ref, index) => instanceReference(ref, request.references?.[index - primaryCount]?.selection?.item));
+    if (request.source && selector)
+        header.push(selector);
+    return renderInlineReferences(text, header, mentions, options.intentEnd);
 }

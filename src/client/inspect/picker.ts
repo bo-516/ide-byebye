@@ -44,8 +44,8 @@ function resolveScreenshotTarget(target: unknown, inspectable: Element): Element
  * page interaction events are swallowed so picking never triggers real
  * clicks, focus changes, or navigation.
  *
- * Pointer events are the source of truth so Chrome device-mode (click → touch) still selects: swallowing
- * `pointerdown` with preventDefault suppresses the synthesized `click`, so selection runs on `pointerup`.
+ * Touch can lose the synthesized click after a cancelled pointerdown. Mouse picks wait for the
+ * real click so it cannot reach the page after pick mode exits.
  */
 export class PickerController {
     config: PickerConfig;
@@ -194,8 +194,13 @@ export class PickerController {
         if (this.hovered)
             this.overlay.showFor(this.hovered);
     };
+    /**
+     * Handle touch and pen releases that may never generate a click.
+     * @param event Captured release. Mouse events must leave the click guard installed.
+     * @returns Nothing. Only primary releases can start a selection.
+     */
     onPointerUp = (event: PointerEvent) => {
-        if (event.isPrimary === false)
+        if (event.pointerType === 'mouse' || event.isPrimary === false)
             return;
         if (typeof event.button === 'number' && event.button !== 0)
             return;

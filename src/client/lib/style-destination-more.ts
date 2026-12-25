@@ -9,8 +9,9 @@
  * would not play. Below the toggle by default (menus open upward, so the toggle stays under the pointer while the
  * region grows above it); `.cii-agent-menu-down` moves the region and tip below the toggle for a menu that opened
  * downward. The list's `max-height` comes from `--cii-agent-more-max`, set by `fitAgentMenu` to the room left in the
- * viewport; its 288px fallback must equal `AGENT_MORE_LIST_MAX` (dialog-agent-fit.ts). Reduced motion is handled
- * globally in SHELL_STYLE.
+ * viewport; its 288px fallback must equal `AGENT_MORE_LIST_MAX` (dialog-agent-fit.ts). The list keeps native
+ * scrolling and a wider drag target than the painted thumb. Forced colors use the system scrollbar.
+ * Reduced motion is handled globally in SHELL_STYLE.
  * @type {string} CSS fragment composed into the shadow-root stylesheet after DESTINATION_STYLE.
  */
 export const DESTINATION_MORE_STYLE = `
@@ -91,7 +92,27 @@ export const DESTINATION_MORE_STYLE = `
   max-height: var(--cii-agent-more-max, 288px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+}
+@media (forced-colors: none) {
+  /* A non-auto standard width or color would override the inset thumb in Chromium. */
+  @supports not selector(::-webkit-scrollbar) {
+    .cii-agent-more-list {
+      scrollbar-width: thin;
+      scrollbar-color: var(--cii-scroll-thumb) var(--cii-scroll-track);
+    }
+  }
+  .cii-agent-more-list::-webkit-scrollbar {
+    width: 10px;
+    background: var(--cii-scroll-track);
+  }
+  .cii-agent-more-list::-webkit-scrollbar-thumb {
+    border: 3px solid var(--cii-scroll-track);
+    border-radius: 999px;
+    background: var(--cii-scroll-thumb) padding-box;
+  }
+  .cii-agent-more-list::-webkit-scrollbar-thumb:hover {
+    background-color: var(--cii-scroll-thumb-hover);
+  }
 }
 
 .cii-agent-tip {

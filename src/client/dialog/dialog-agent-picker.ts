@@ -9,12 +9,12 @@ import { type DialogSessionController } from './dialog-session-picker.js';
 
 /**
  * Dialog hooks. `sessions` is the session controller when the dialog has one; omitting it hides every session
- * affordance. `config` only needs `enabledAgents` and `pinnedAgents` — the live config object has more keys and still
+ * affordance. File exports also supply review details so the menu can explain installation status. The live config
  * fits; a missing `pinnedAgents` (older server) pins the built-in default. `onLayout` runs when the destination notice
  * shows or hides on an open dialog; omitting it leaves the panel unmeasured after that change.
  */
 interface AgentPickerDeps {
-    config: () => { enabledAgents?: string[]; pinnedAgents?: unknown };
+    config: () => { enabledAgents?: string[]; pinnedAgents?: unknown; filePreview?: import('./dialog-agents.js').FilePreview };
     sessions?: DialogSessionController | null;
     getLastAgent: () => string;
     rememberAgent: (name: string) => void;
@@ -197,7 +197,7 @@ export class DialogAgentPicker {
         return Boolean(this.menuEl && !this.menuEl.hidden);
     }
 
-    /** Rebuild the menu rows in the current open state, keeping the keyboard row on the same item. @returns {void} */
+    /** Keep the keyboard row and adapt the tip for file exports without agent discovery. @returns {void} */
     paint(): void {
         const activeName = this.navEntries()[this.activeIndex]?.row?.name;
         // Callers open or refresh an existing menu; a missing element still throws inside fill, as before.
@@ -207,7 +207,7 @@ export class DialogAgentPicker {
             onTogglePin: (row) => this.togglePin(row),
             onToggleMore: () => this.setExpanded(!this.expanded),
             onDismissTip: () => this.dismissTip(),
-        }, { expanded: this.expanded, tip: !isPinTipDismissed() });
+        }, { expanded: this.expanded, tip: !isPinTipDismissed(), file: Boolean(this.deps.config()?.filePreview) });
         if (activeName)
             this.activeIndex = Math.max(0, this.navEntries().findIndex((entry) => entry.row?.name === activeName));
         this.paintActive();

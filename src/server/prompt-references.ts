@@ -1,3 +1,4 @@
+import { sourceRangeText } from '../shared/reference-text.js';
 import { resolvePromptPathStyleOptions } from './config.js';
 import type { InlineReferenceRange } from '../shared/inline-reference-range.js';
 import { formatRefPath } from './prompt-paths.js';
@@ -9,8 +10,9 @@ type PromptLineRange = {
     endLine?: number;
 };
 
-/** Selection fields this formatter reads. Other client fields are ignored. */
+/** Only the source line and optional untrusted instance key participate in prompt rendering. */
 export type PromptSelection = {
+    item?: unknown;
     line?: number;
 };
 
@@ -87,9 +89,7 @@ export type PromptRequest = {
  */
 function lineRef(filePath: string | undefined, projectRoot: string | undefined, startLine: number | undefined, endLine: number | undefined, pathStyle: 'relative' | 'absolute' = 'relative') {
     const formatted = formatRefPath(filePath, projectRoot, pathStyle);
-    return endLine != null && endLine !== startLine
-        ? `@${formatted} #${startLine}-${endLine}`
-        : `@${formatted} #${startLine}`;
+    return sourceRangeText(formatted, startLine, endLine);
 }
 
 /**

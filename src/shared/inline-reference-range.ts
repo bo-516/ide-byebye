@@ -29,3 +29,38 @@ export function readInlineReferenceRanges(input: unknown, intent: unknown, count
     }
     return ranges;
 }
+
+/** A chip's half-open UTF-16 offsets and the index of its independently rendered destination. */
+export type Mention = { start: number; end: number; index: number };
+
+/**
+ * Replace only editor chips with their resolved destination labels and deduplicate the header.
+ * Boundary: offsets always apply to the untrimmed original text. No path comes from user prose.
+ * @param text Original intent. Trimming first would shift the chip offsets.
+ * @param refs Resolved header entries in selection order, followed by any attachments or selector.
+ * @param mentions Ordered, validated offsets and indexes into refs. Missing mentions leave prose intact.
+ * @param intentEnd Optional UTF-16 limit for a short pointer. A partial chip stays in the header.
+ * @returns Distinct references remaining in the header and the rendered intent.
+ */
+export function renderInlineReferences(text: string, refs: readonly string[], mentions: readonly Mention[], intentEnd?: number) {
+    const inlineRefs = new Set<string>();
+    let end = intentEnd ?? text.length;
+    let offset = 0;
+    let intent = '';
+    for (const mention of mentions) {
+        const target = refs[mention.index];
+        if (!target || mention.start < offset || mention.end > text.length)
+            continue;
+        if (mention.end > end) {
+            end = Math.min(end, mention.start);
+            break;
+        }
+        intent += text.slice(offset, mention.start) + target;
+        inlineRefs.add(target);
+        offset = mention.end;
+    }
+    intent = (intent + text.slice(offset, end)).trim();
+    if (intent && end < text.length)
+        intent += '…';
+    return { refs: [...new Set(refs)].filter((ref) => !inlineRefs.has(ref)), intent };
+}

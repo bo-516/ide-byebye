@@ -82,6 +82,7 @@ export class DialogPin {
     syncQueued = false;
 
     /**
+     * Initialize the floating control, using its default position when storage is blocked.
      * @param {ParentNode} parent Plugin shadow root that hosts the control. Must support `append` (a `ShadowRoot` does).
      * @param {{ onRestore?: () => void, isDialogOpen?: () => boolean } | null | undefined} callbacks `onRestore` resumes
      *        the pinned intent; missing makes a resume tap a no-op. `isDialogOpen` reports the dialog; missing reads as
@@ -91,15 +92,20 @@ export class DialogPin {
         this.parent = parent;
         this.onRestore = typeof callbacks?.onRestore === 'function' ? callbacks.onRestore : () => {};
         this.isDialogOpen = typeof callbacks?.isDialogOpen === 'function' ? callbacks.isDialogOpen : () => false;
-        this.pos = toFloatingPoint(readJsonStore<unknown>(PIN_ORB_POS_KEY, null, window.localStorage));
+        this.pos = toFloatingPoint(readJsonStore<unknown>(PIN_ORB_POS_KEY, null));
     }
 
     /**
-     * Read the persisted pinned draft.
-     * @returns {Record<string, unknown> | null} The stored draft, or null when nothing is pinned.
+     * Read a tab-local draft. Some local file origins deny the sessionStorage getter itself.
+     * @returns The stored draft, or null if absent or unavailable.
      */
     readDraft() {
-        return readJsonStore<PinnedDraft | null>(PIN_DRAFT_KEY, null, window.sessionStorage);
+        try {
+            return readJsonStore<PinnedDraft | null>(PIN_DRAFT_KEY, null, window.sessionStorage);
+        }
+        catch {
+            return null;
+        }
     }
 
     /** Whether a pinned draft currently exists. @returns {boolean} */
@@ -271,7 +277,7 @@ export class DialogPin {
                     return;
                 if (this.buttonShown)
                     this.pos = snapFloatingPoint(this.pos, viewport());
-                writeJsonStore(PIN_ORB_POS_KEY, this.pos, window.localStorage);
+                writeJsonStore(PIN_ORB_POS_KEY, this.pos);
                 this.positionOrb();
             },
             tap: () => {

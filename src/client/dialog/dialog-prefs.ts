@@ -66,12 +66,12 @@ function isStyleScope(value: string | null): value is StyleScope {
  *
  * @param {string} key Storage key.
  * @param {T} fallback Value returned when missing or malformed. Also sets `T` when the caller does not.
- * @param {Storage} [store] Storage area; defaults to `window.localStorage`.
+ * @param {Storage} [store] Optional storage area. Resolve localStorage inside the guard because file origins can deny the getter.
  * @returns {T} Parsed value or fallback.
  */
-export function readJsonStore<T>(key: string, fallback: T, store: Storage = window.localStorage): T {
+export function readJsonStore<T>(key: string, fallback: T, store?: Storage): T {
     try {
-        const raw = store.getItem(key);
+        const raw = (store ?? window.localStorage).getItem(key);
         if (!raw)
             return fallback;
         const value: unknown = JSON.parse(raw);
@@ -87,12 +87,12 @@ export function readJsonStore<T>(key: string, fallback: T, store: Storage = wind
  *
  * @param {string} key Storage key.
  * @param {unknown} value Serializable value.
- * @param {Storage} [store] Storage area; defaults to `window.localStorage`.
+ * @param {Storage} [store] Optional storage area. Resolve localStorage inside the guard because file origins can deny the getter.
  * @returns {void}
  */
-export function writeJsonStore(key: string, value: unknown, store: Storage = window.localStorage): void {
+export function writeJsonStore(key: string, value: unknown, store?: Storage): void {
     try {
-        store.setItem(key, JSON.stringify(value));
+        (store ?? window.localStorage).setItem(key, JSON.stringify(value));
     }
     catch {
         // Preference persistence is best effort.

@@ -270,12 +270,12 @@ export interface DevinCliAgentOptions extends AgentOpenOptions {
 }
 
 /**
- * Devin Desktop / Windsurf Cascade handoff. Off unless `agents.devinIde` / `agents.windsurfIde` is set.
+ * Windsurf Cascade handoff. Off unless `agents.windsurfIde` is set.
  * The IDE CLI opens the project folder; a locally installed bridge extension then places the prompt
  * in the Cascade composer. `openCommand` / `openArgs` on this object are ignored.
  */
 export interface CascadeIdeAgentOptions extends AgentOpenOptions {
-  /** IDE CLI binary. Default: `devin-desktop` / `windsurf`, then the macOS app-bundle path. */
+  /** IDE CLI binary. Default: `windsurf`, then the macOS app-bundle path. */
   command?: string;
   /** Folder opened as the chat workspace. Default: bundler project root. */
   projectRoot?: string;
@@ -287,6 +287,22 @@ export interface CascadeIdeAgentOptions extends AgentOpenOptions {
    * Submit the prompt as a new conversation (`sendCascadeInputNewConversation`) instead of leaving it
    * in the composer. Default `false` — the text stays in the input for the user to send.
    */
+  submit?: boolean;
+}
+
+/** Devin Desktop draft handoff. Choose the workspace in Devin when using Agents view. */
+export interface DevinIdeAgentOptions extends AgentOpenOptions {
+  /** Destination view. Default `'agents'` reuses an Agents window and opens a new draft. */
+  view?: 'agents' | 'ide';
+  /** CLI used to detect Devin Desktop and open the project in IDE view. Default: `devin-desktop`, then the macOS app-bundle path. */
+  command?: string;
+  /** Root for prompt references and the folder opened in IDE view. Default: bundler project root. */
+  projectRoot?: string;
+  /** In IDE view, request reuse of an existing window. Omit to prefer the window for the target project. */
+  reuseWindow?: boolean;
+  /** In IDE view, request a new window. Wins over `reuseWindow`. */
+  newWindow?: boolean;
+  /** Drafts require user submission. Set `false` or omit this legacy option. */
   submit?: boolean;
 }
 
@@ -349,10 +365,9 @@ export interface AgentsOptions {
   devinCli?: AgentEntry<DevinCliAgentOptions>;
   /**
    * Devin Desktop chat handoff (`devin-ide`). Omit it (the default) and the button is not registered.
-   * `true` or an options object turns it on. The first send installs a local bridge extension under
-   * `~/.devin/extensions`.
+   * `true` opens new drafts in Agents view. `view: 'ide'` uses a local bridge under `~/.devin/extensions`.
    */
-  devinIde?: AgentEntry<CascadeIdeAgentOptions>;
+  devinIde?: AgentEntry<DevinIdeAgentOptions>;
   /**
    * Windsurf chat handoff (`windsurf-ide`), for the pre-merge standalone editor. Omit it (the default)
    * and the button is not registered. `true` or an options object turns it on. The first send installs

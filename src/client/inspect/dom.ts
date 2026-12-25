@@ -1,4 +1,4 @@
-import { INSP_PATH_ATTR, PLUGIN_NODE_ATTR } from '../../shared/constants.js';
+import { INSP_ITEM_ATTR, INSP_ORIGIN_ATTR, INSP_PATH_ATTR, PLUGIN_NODE_ATTR } from '../../shared/constants.js';
 import { collapseWhitespace, truncateSnippet } from '../../shared/util.js';
 import { DEFAULT_MAX_TEXT_SNIPPET } from '../../shared/constants.js';
 import { angularComponentOf, angularLocationLabel, angularSelection } from './angular-source.js';
@@ -134,7 +134,8 @@ export function buildDomPath(el: Element, maxDepth = 6): string {
 /**
  * Collect the DOM summary that travels to the server.
  *
- * Boundary: the location comes from the stamped attribute, then Angular, then the component tree (portal roots,
+ * Boundary: an explicit item key identifies the nearest repeated row alongside the local template slot for pin restoration.
+ * The location comes from the stamped attribute, then Angular, then the component tree (portal roots,
  * Teleported library markup). Angular elements (no stamped attribute) also carry `angular`, the owner-declared
  * ancestor hint the server matches against the component template; stamped elements never send it. With `withChain`
  * (the primary pick only), a pick inside a portal / Teleport also carries `renderChain` (the pick plus its mount
@@ -149,12 +150,16 @@ export function buildDomPath(el: Element, maxDepth = 6): string {
  */
 export function collectSelection(el: HTMLElement, maxHtml: number | undefined, options: { withChain?: boolean } = {}) {
     const text = (el.innerText || el.textContent || '').trim();
+    const item = el.closest?.(`[${INSP_ITEM_ATTR}]`)?.getAttribute(INSP_ITEM_ATTR);
+    const origin = el.getAttribute(INSP_ORIGIN_ATTR);
     const stamped = el.getAttribute(INSP_PATH_ATTR);
     const angular = stamped ? null : angularSelection(el);
     const inspPath = stamped ?? angular?.inspPath ?? componentLocationOf(el) ?? '';
     const chain = options.withChain && inspPath && !angular ? pickRenderChain(el, inspPath) : null;
     return {
         inspPath,
+        ...(item ? { item } : {}),
+        ...(origin ? { origin } : {}),
         ...(angular ? { angular: angular.hint } : {}),
         ...(chain?.portal ? { renderChain: chain.renderChain, portal: true } : {}),
         tagName: el.tagName.toLowerCase(),

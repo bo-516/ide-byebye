@@ -1,4 +1,5 @@
 import type { CascadeIdeSpec } from './cascade-ide-spec.js';
+import { DEVIN_IDE_PLACEMENT_SOURCE, WINDSURF_PLACEMENT_SOURCE } from './cascade-ide-placement-source.js';
 
 /**
  * Source of the local VS Code extension that hands a prompt to the Cascade chat panel in
@@ -32,17 +33,18 @@ export function buildCascadeIdeBridgeExtensionPackage(spec: CascadeIdeSpec) {
 }
 
 /**
- * Extension entry: watches the bridge request directory and executes `<prefix>.sendChatActionMessage`
- * with the request's `argument`.
+ * Generate the extension that consumes workspace-scoped requests and invokes the product's chat command.
  *
- * Boundary: `vscode.Cascade.openPanel()` is used when present so the main chat client exists before the
- * action is routed; the toggle-style `openCascade` command is never called (it can close an open panel).
+ * Boundary: Devin waits for the focused workspace window and its main composer before inserting a draft.
+ * The standalone Windsurf bridge preserves its legacy dispatch and command fallback behavior.
  *
- * @param {CascadeIdeSpec} spec Product spec (bridge directory + command ids).
- * @returns {string} extension.js source.
+ * @param {CascadeIdeSpec} spec Installation directories, command ids, and composer protocol for the host.
+ * @returns {string} CommonJS extension.js source for the configured host.
  */
 export function buildCascadeIdeBridgeExtensionSource(spec: CascadeIdeSpec) {
     const commands = JSON.stringify(spec.commandIds);
+    const devinComposer = spec.composer === 'devin';
+    const placement = devinComposer ? DEVIN_IDE_PLACEMENT_SOURCE : WINDSURF_PLACEMENT_SOURCE;
     return `"use strict";
 const fs = require("node:fs");
 const os = require("node:os");
@@ -55,6 +57,8 @@ const ACKS = path.join(ROOT, "acks");
 const WINDOWS = path.join(ROOT, "windows");
 const COMMANDS = ${commands};
 const MAX_AGE_MS = 120000;
+/** Devin requires the active window so duplicate workspace windows cannot claim the same draft. */
+const DEVIN_COMPOSER = ${devinComposer};
 
 function samePath(left, right) {
   const a = path.resolve(String(left || ""));
@@ -87,39 +91,13 @@ function ack(id, ok, error) {
   fs.writeFileSync(path.join(ACKS, id + ".json"), JSON.stringify(body));
 }
 
-async function ensureChatPanel() {
-  try {
-    const cascade = vscode.Cascade;
-    if (!cascade || typeof cascade.openPanel !== "function")
-      return;
-    if (typeof cascade.getFocusState === "function") {
-      const state = await cascade.getFocusState();
-      if (state && state.isVisible === true)
-        return;
-    }
-    await cascade.openPanel();
-  }
-  catch {
-  }
-}
+${placement}
 
-async function place(request) {
-  await ensureChatPanel();
-  let lastErr;
-  for (const command of COMMANDS) {
-    try {
-      await vscode.commands.executeCommand(command, request.argument);
-      return;
-    }
-    catch (err) {
-      lastErr = err;
-    }
-  }
-  throw lastErr instanceof Error ? lastErr : new Error("chat action command is not available");
-}
-
+/** Consume matching bridge requests. Devin claims only when this workspace window is focused. */
 function scan() {
   writeHeartbeat();
+  if (DEVIN_COMPOSER && !vscode.window.state.focused)
+    return;
   let names = [];
   try {
     names = fs.readdirSync(REQUESTS);
@@ -166,6 +144,11 @@ function scan() {
   }
 }
 
+/**
+ * Watch requests and wake on focus so an existing Devin workspace can act as soon as it is selected.
+ * @param {import("vscode").ExtensionContext} context Receives the watchers for disposal on unload.
+ * @returns {void}
+ */
 function activate(context) {
   fs.mkdirSync(REQUESTS, { recursive: true });
   const timer = setInterval(scan, 400);
@@ -175,6 +158,12 @@ function activate(context) {
     { dispose: () => watcher.close() },
     vscode.workspace.onDidChangeWorkspaceFolders(() => scan()),
   );
+  if (DEVIN_COMPOSER) {
+    context.subscriptions.push(vscode.window.onDidChangeWindowState((state) => {
+      if (state.focused)
+        scan();
+    }));
+  }
   scan();
 }
 

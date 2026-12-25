@@ -1,3 +1,4 @@
+import { instanceKey } from '../../shared/reference-text.js';
 import { el } from './dialog-utils.js';
 import { createMentionElement } from './dialog-editor-mention.js';
 import { createEditorCaret } from './dialog-editor-caret.js';
@@ -16,7 +17,7 @@ export { displayMentionLabel } from './dialog-editor-mention.js';
  * and stays ordered within the text; the primary selection lives outside the contenteditable as a non-removable pinned
  * chip at the top. On serialization, inline references are restored to `@path #range` text and the selection list is
  * exported in order for the payload.
- * Boundary: the editor only holds this dialog's local DOM and selection cache; source resolution stays on the server.
+ * Boundary: the editor only holds this dialog's local DOM and selection cache keyed by source and instance; source resolution stays on the server.
  * Every dialog render rebuilds the DOM, so after reset() you must render() before setPrimary().
  *
  * @param {{ placeholder?: string, onChange?: () => void, onSwitchPrimary?: (inspPath: string) => void,
@@ -37,13 +38,12 @@ export function createDialogEditor(options: {
     const placeholder = String(options.placeholder || '');
     const onChange = typeof options.onChange === 'function' ? options.onChange : () => {};
 
-    let pinnedEl: HTMLElement | null = null;
     const caret = createEditorCaret();
     const editorEl = () => caret.editorEl;
-    // `= null` would freeze these as `null` and reject the range / primary assigned later.
+    const selections = new Map<string, EditorSelection>();
+    let pinnedEl: HTMLElement | null = null;
     let primary: { label: string; selection: EditorSelection } | null = null;
     let refSeq = 0;
-    const selections = new Map<string, EditorSelection>();
 
     /**
      * isEditorEmpty(): whether the editor has "no meaningful content" (no reference chip and no non-whitespace text).
@@ -64,11 +64,11 @@ export function createDialogEditor(options: {
 
     /**
      * renderPinned(): render/refresh the non-removable primary chip outside the contenteditable, plus a portal pick's
-     * mount chain (see `renderPinnedRow`). Hides the container when there is no primary.
+     * mount chain (see `renderPinnedRow`). Include a public instance key when present.
      */
     const renderPinned = () => {
         if (pinnedEl)
-            renderPinnedRow(pinnedEl, primary, (label, inspPath) => createMentionElement(label, { static: true, inspPath }), options.onSwitchPrimary);
+            renderPinnedRow(pinnedEl, primary, (label, inspPath) => createMentionElement(label, { static: true, inspPath, item: primary?.selection.item }), options.onSwitchPrimary);
     };
 
     return {
@@ -174,23 +174,26 @@ export function createDialogEditor(options: {
         },
 
         /**
-         * hasReference(inspPath): whether a supplementary reference for that source already exists in the editor.
+         * Check mounted chips by source and validated instance. Removed chips must not block reinsertion.
          * Boundary: only looks at mentions inside the contenteditable; the primary selection is not counted.
          *
-         * @param {string} inspPath The `data-insp-path` written by the built-in stamper.
+         * @param selection Candidate pick. A missing source cannot match an existing chip.
          * @returns {boolean}
          */
-        hasReference(inspPath: string) {
-            if (!caret.editorEl || !inspPath)
+        hasReference(selection: EditorSelection) {
+            if (!caret.editorEl || !selection.inspPath)
                 return false;
-            // `dataset` is typed on HTMLElement. The cast erases, so an SVG mention is still matched by its attribute.
-            return Array.from(caret.editorEl.querySelectorAll('.cii-mention')).some((node) => (node as HTMLElement).dataset.inspPath === inspPath);
+            const key = instanceKey(selection.item);
+            return Array.from(caret.editorEl.querySelectorAll<HTMLElement>('.cii-mention')).some(node => {
+                const existing = selections.get(node.dataset.refId ?? '');
+                return existing?.inspPath === selection.inspPath && instanceKey(existing?.item) === key;
+            });
         },
 
         /**
          * insertReference(item): insert one removable reference chip inline at the caret (preserving order).
          * Purpose: replaces the old "pinned chip tray" so content `@`-mentioned mid-typing lands at its original spot.
-         * Boundary: does not insert when label/selection is missing or the source is a duplicate; after insertion it
+         * Boundary: does not insert when label/selection is missing or the source and instance are duplicates; after insertion it
          * updates the cached caret and fires onChange (so the dialog can reposition).
          *
          * @param {{ label?: unknown, selection?: EditorSelection | null, range?: Range | null } | null | undefined} [item]
@@ -205,7 +208,7 @@ export function createDialogEditor(options: {
             const editorNode = caret.editorEl;
             if (!editorNode || !label || !selection)
                 return false;
-            if (selection.inspPath && this.hasReference(selection.inspPath))
+            if (this.hasReference(selection))
                 return false;
 
             const refId = `r${++refSeq}`;
@@ -213,6 +216,7 @@ export function createDialogEditor(options: {
             const mention = createMentionElement(label, {
                 refId,
                 inspPath: selection.inspPath,
+                item: selection.item,
                 onRemove: (node) => this.removeMention(node),
             });
 

@@ -25,6 +25,51 @@ React and Vue keep the todo pages, plus a row of portal / Teleport cases under t
 
 > Vue source mapping comes from the built-in stamper (`data-insp-path` on rendered DOM). Prompt context for `.vue` SFCs comes from the project's `@vue/compiler-dom`, so the `@file #range` handed to the agent is the picked element's exact span.
 
+## Double-clickable HTML demo
+
+Open [Forma.html](standalone/dist/Forma.html) directly from disk. Vue loads from cdnjs, then jsDelivr
+and UNPKG if needed. The exporter pins all three scripts to the installed Vue version and SHA-384 digest.
+For a disconnected browser, open [Forma.offline.html](standalone/dist/Forma.offline.html) with Vue embedded.
+Both files include the inspector and all artwork. Neither requires a local web server.
+
+Hold ⌘ or Ctrl and click an element, then choose a destination
+beside the send arrow. The default is Codex App until you pick another destination.
+
+Enter or Send requests an app draft directly. Your browser may ask before opening an external app.
+This file cannot detect installed apps or list existing sessions. OpenCode links target Desktop 1.x.
+Manual destinations and oversized drafts copy the full text for pasting. Only **预览提示词** opens a
+local preview. No terminal launcher or background send runs in the file.
+
+Optionally select screenshot scopes before sending, previewing or copying. The browser downloads each selected
+capture once. Check its download list if it prompts for multiple downloads or a destination. The editable
+screenshot folder affects the prompt only. Its default is the profile’s Downloads folder inferred from
+the HTML path. When the profile is unknown, replace `~/Downloads` or `%USERPROFILE%/Downloads` with
+your absolute download location. Each new selection starts with screenshots off.
+
+The inspector gets the absolute path from the open file URL on each load, including after a move or rename.
+Check the path before sharing copied text. Each file embeds the published standalone runtime and an editable
+`text/html` template. Save edits inside that template and reload to update source lines. Keep its adjacent
+`IdeByebye.mount()` call first in the inline script. If the browser omits the inline caller position, the
+inspector uses structural references. Repeated rows use public `data-insp-item` keys for the primary selection,
+inline chips and pin restoration. Missing or ambiguous instances cannot become screenshot targets.
+
+To regenerate both files from [the template](standalone/index.html), run `pnpm demo:file` from the repository
+root after `pnpm install`. This overwrites both generated copies, including any edits made directly in them.
+
+## Standalone HTML preview with a local server
+
+From the **repository root**, run `pnpm install` and `pnpm demo:html`. Open the local URL printed in the terminal.
+The preview serves Vue 3's global build locally and stamps the HTML response before Vue mounts. No app bundler runs.
+The first launch builds the inspector client if needed.
+
+Try ⌘-click (Ctrl-click on Windows or Linux) on a poster. **Codex App** is selected by default, and the
+picker remembers your last choice. To preview a prompt locally without sending it to an app, select
+**预览提示词** before pressing Enter. Reorder the gallery and pick the same poster again. The template line and the
+primary selection's `data-insp-item` key stay the same. Use only public identifiers for these keys.
+
+Edit [standalone/index.html](standalone/index.html) to reload the preview. This demo serves only that trusted
+fixture and supplies its labels, palette and Vue runtime. Opening it directly via `file://` skips those steps.
+
 ## Run
 
 ```sh

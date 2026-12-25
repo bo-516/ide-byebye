@@ -5,7 +5,7 @@ import { DialogStyleController } from '../style/dialog-style.js';
 import { DialogStateController } from '../state/dialog-state.js';
 import { DialogPin } from './dialog-pin.js';
 import { createDialogEditor } from './dialog-editor.js';
-import { agentLabel, loadLastAgent, saveLastAgent } from './dialog-utils.js';
+import { agentLabel, destinationTitle, loadLastAgent, saveLastAgent } from './dialog-utils.js';
 import { keepBoxInView, placeDialog } from './dialog-viewport.js';
 import { DialogSessionController } from './dialog-session-picker.js';
 import { DialogAgentPicker } from './dialog-agent-picker.js';
@@ -84,10 +84,10 @@ export abstract class DialogLayout {
 
     /**
      * Build the stateful dialog controller.
-     * Boundary: the dialog owns local intent UI state; extra references reuse the picker, insert textarea labels, and
-     * leave source resolution to the server.
+     * Boundary: the dialog owns local intent UI state; keyed extra references reuse the picker, insert textarea labels, and
+     * delegate source resolution to the selected API. File previews omit sessions and pasted images.
      * @param {ShadowRoot} parent Shadow root that hosts plugin UI.
-     * @param {BrowserClientConfig} config Browser config injected by the plugin. Only `enabledAgents` is read here.
+     * @param {BrowserClientConfig} config Browser config injected by the plugin. An offline host omits image paste handling.
      * @param {InspectorApi} api Inspector API client (`resolve`, `send`, `agents`).
      * @param {object} overlay Shared page overlay (`Overlay` in `inspect/overlay.ts`). Forwarded to the reference picker; this class never calls it.
      */
@@ -105,7 +105,7 @@ export abstract class DialogLayout {
         });
         this.picker = new DialogAgentPicker({
             config: () => this.config,
-            sessions: this.sessions,
+            sessions: config.filePreview ? null : this.sessions,
             getLastAgent: () => this.lastAgent,
             rememberAgent: (name: string) => this.rememberAgent(name),
             onPicked: () => this.restoreIntentFocus(),
@@ -115,12 +115,12 @@ export abstract class DialogLayout {
             placeholder: t('intent.placeholder'),
             onChange: () => this.repositionForContent(),
             onSwitchPrimary: (inspPath: string) => this.switchPrimary(inspPath),
-            onPasteImages: (files: File[]) => void this.screenshots.addPasted(files),
+            onPasteImages: config.fileDownloads ? undefined : (files: File[]) => void this.screenshots.addPasted(files),
         });
         this.references = new DialogReferenceController(config, overlay, {
             captureIntentCursor: () => this.editor.captureCursor(),
             insertReference: (item: ReferenceInsert) => this.editor.insertReference(item),
-            hasReference: (inspPath: string) => this.editor.hasReference(inspPath),
+            hasReference: (selection) => this.editor.hasReference(selection),
             resolveReferenceText: (selection: ElementSelection) => this.resolveReferenceText(selection),
             setBackdropHidden: (hidden: boolean) => {
                 if (this.backdrop)
@@ -348,7 +348,7 @@ export abstract class DialogLayout {
      * Repaint everything that shows where the prompt goes: the destination picker and the Send button's label.
      *
      * Boundary: visual only. It does not check whether the app is currently available beyond what `loadAgents`
-     * already reported, because the send path owns user-facing errors. With no destination offered, Send hides and the
+     * already reported. File mode describes the selected local action. With no destination offered, Send hides and the
      * stylesheet promotes Copy. Safe before the first render (only the picker's rows update).
      *
      * @returns {void}
@@ -362,7 +362,7 @@ export abstract class DialogLayout {
         const target = this.sessions?.targetFor(this.lastAgent);
         const text = target
             ? t('session.target.label', { label, title: target.title || t('session.untitled') })
-            : t('send.title', { label });
+            : destinationTitle(this.lastAgent, this.config.filePreview);
         button.dataset.ciiTip = `${text}  ↵`;
         button.setAttribute('aria-label', text);
         button.hidden = this.picker?.hasDestinations() === false;

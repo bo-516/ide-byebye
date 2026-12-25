@@ -280,7 +280,8 @@ export async function waitForRenderableAssets(root: Element): Promise<void> {
 }
 /**
  * Copy computed styles through a cloned subtree in animation-frame batches; source/clone child order must match, and
- * unmatched descendants are skipped so malformed clones do not block capture.
+ * unmatched descendants are skipped. Drop HTML-only Vue directives on the clone because XML parsing
+ * rejects their attribute names and otherwise invalidates the whole screenshot.
  * @param {Element} source Live source subtree root.
  * @param {Element} clone Cloned subtree root receiving inline styles.
  * @param {Map<string, Promise<string | null>>} assetCache Shared image asset data-url cache for one capture.
@@ -297,6 +298,10 @@ export async function copyComputedStyles(source: Element, clone: Element, assetC
         const cloneChildren = Array.from(currentClone.children);
         let css = cssTextFromComputed(computed);
         css = await inlineCssImageUrls(css, assetCache);
+        for (const attr of Array.from(currentClone.attributes)) {
+            if (!attr.namespaceURI && /^(?:@|:|#|v-[a-z-]+:)/.test(attr.name))
+                currentClone.removeAttributeNode(attr);
+        }
         currentClone.setAttribute('style', css);
         const shouldDescend = await copyElementState(currentSource, currentClone, assetCache);
         if (!shouldDescend)
@@ -327,41 +332,6 @@ export function removePluginNodes(root: Element): void {
         root.remove();
     root.querySelectorAll(`[${PLUGIN_NODE_ATTR}]`).forEach((node) => node.remove());
     root.querySelectorAll('script').forEach((node) => node.remove());
-}
-
-/**
- * Resolve same-document SVG sprite ids referenced by a cloned subtree; external sprite URLs stay untouched.
- * @param {Element} root Cloned screenshot subtree.
- * @returns {Set<string>} Referenced SVG ids without leading `#`.
- */
-function collectSvgUseIds(root: Element): Set<string> {
-    const ids = new Set<string>();
-    root.querySelectorAll('use').forEach((node) => {
-        const raw = node.getAttribute('href') ?? node.getAttribute('xlink:href') ?? node.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '';
-        const hashIndex = raw.lastIndexOf('#');
-        if (hashIndex >= 0 && hashIndex < raw.length - 1)
-            ids.add(raw.slice(hashIndex + 1));
-    });
-    return ids;
-}
-
-/**
- * Build a hidden inline SVG sprite for same-document symbols used by the subtree; missing ids are ignored.
- * @param {Element} root Cloned screenshot subtree that may contain `<use>` nodes.
- * @returns {SVGSVGElement | null} Hidden sprite element, or null when no same-document symbols are needed.
- */
-export function cloneSvgUseDefinitions(root: Element): SVGSVGElement | null {
-    const ids = collectSvgUseIds(root);
-    // `filter(Boolean)` does not drop null from the element type; this predicate keeps the same exclusion.
-    const symbols = Array.from(ids).map((id) => document.getElementById(id)).filter((symbol): symbol is HTMLElement => symbol != null);
-    if (!symbols.length)
-        return null;
-    const sprite = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    sprite.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    sprite.setAttribute('aria-hidden', 'true');
-    sprite.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
-    symbols.forEach((symbol) => sprite.append(symbol.cloneNode(true)));
-    return sprite;
 }
 
 /**

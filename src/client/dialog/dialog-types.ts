@@ -9,6 +9,8 @@
  * through untouched; each interface documents exactly which keys this side relies on.
  */
 
+import type { FilePreview } from './dialog-agents.js';
+import type { ScreenshotDownloads } from '../screenshot/file-downloads.js';
 import type { ImageDelivery } from '../../shared/constants.js';
 
 /**
@@ -19,6 +21,10 @@ import type { ImageDelivery } from '../../shared/constants.js';
  * agent is allowed. Other keys are forwarded as-is to controllers that own them.
  */
 export interface BrowserClientConfig {
+    /** The standalone host opens draft links without a session service. */
+    filePreview?: FilePreview;
+    /** Offline pages use browser downloads for screenshots and omit server-only tools. */
+    fileDownloads?: ScreenshotDownloads;
     /** Agent ids the server will accept. An id outside this list is never offered and is rejected on send. */
     enabledAgents: string[];
     /**
@@ -78,8 +84,8 @@ export interface InspectorApi {
 /**
  * DOM summary collected from the picked element.
  *
- * Boundary: the picker adds tag, text, and path fields the server understands. This class only reads `inspPath`
- * (to re-find the node after a reload); everything else is round-tripped untouched. A missing `inspPath` means the
+ * Boundary: the picker adds tag, text, and path fields the server understands. Pin restoration uses `inspPath`, the nearest
+ * public item key and the local authored slot to recover a unique target after reload. A missing `inspPath` means the
  * dialog cannot restore the element and degrades to text-only capture.
  */
 export interface ElementSelection {

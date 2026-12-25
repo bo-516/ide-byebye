@@ -1,3 +1,5 @@
+import { DEVIN_DESKTOP_ERRORS } from '../../shared/constants.js';
+
 /**
  * Agent destination picker titles and delivery error copy for `i18n.ts`.
  *
@@ -6,6 +8,17 @@
  */
 
 export const AGENT_STRINGS: Record<string, { zh: string; en: string }> = {
+    'agent.file.preview': { zh: '预览提示词', en: 'Preview prompt' },
+    'agent.file.close': { zh: '继续选取', en: 'Continue picking' },
+    [DEVIN_DESKTOP_ERRORS.view]: { zh: '请将 agents.devinIde.view 设为 "agents" 或 "ide"。', en: DEVIN_DESKTOP_ERRORS.view },
+    [DEVIN_DESKTOP_ERRORS.submit]: {
+        zh: 'Devin Desktop 会保留草稿。请将 agents.devinIde.submit 设为 false，或用 Devin CLI 直接提交。',
+        en: DEVIN_DESKTOP_ERRORS.submit,
+    },
+    [DEVIN_DESKTOP_ERRORS.panel]: { zh: '无法打开 Devin Desktop 的 IDE 聊天面板。', en: DEVIN_DESKTOP_ERRORS.panel },
+    [DEVIN_DESKTOP_ERRORS.focus]: { zh: '等待 Devin Desktop 的 IDE 聊天输入框就绪超时。', en: DEVIN_DESKTOP_ERRORS.focus },
+    [DEVIN_DESKTOP_ERRORS.command]: { zh: '当前 Devin Desktop 版本没有可用的 IDE 聊天命令。', en: DEVIN_DESKTOP_ERRORS.command },
+    [DEVIN_DESKTOP_ERRORS.draftLink]: { zh: 'Devin Desktop 草稿链接过长。请使用已保存的请求文件。', en: DEVIN_DESKTOP_ERRORS.draftLink },
     'agent.codexApp.title': {
         zh: '在 Codex App 中打开并预填本次 UI 修改意图。',
         en: 'Open Codex App with this UI change intent prefilled.',
@@ -86,6 +99,12 @@ export const AGENT_STRINGS: Record<string, { zh: string; en: string }> = {
         zh: '发送给 {label} 失败：{error}',
         en: 'Failed to send to {label}: {error}',
     },
+    'agent.file.paste': { zh: '{label} · 手动粘贴', en: '{label} · Paste' },
+    'agent.file.open': { zh: '直接打开 {label}，需要已安装并支持应用链接。', en: 'Open {label}. Requires an installed app with link support.' },
+    'agent.file.manual': { zh: '复制提示词后，请手动粘贴到 {label}。', en: 'Copy the prompt for manual paste into {label}.' },
+    'agent.file.launch': { zh: '打开 {label}', en: 'Open {label}' },
+    'agent.file.copy': { zh: '复制提示词以粘贴到 {label}', en: 'Copy prompt for {label}' },
+    'agent.file.tip': { zh: '仅列出支持的目标，未检测本机安装状态。', en: 'Supported targets only. App installation is unverified.' },
     'agent.clipboard.label': { zh: '复制 Prompt', en: 'Copy prompt' },
     'clipboard.copied': { zh: '已复制', en: 'Copied' },
     'send.title': { zh: '发送到 {label}', en: 'Send to {label}' },

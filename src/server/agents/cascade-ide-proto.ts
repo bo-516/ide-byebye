@@ -98,10 +98,24 @@ export function buildChatActionJson(actionType: string, payloads: Uint8Array[]) 
     });
 }
 
-/** Chat-panel action that inserts items into the composer's draft input (no submit). */
+/** Legacy Cascade chat-panel action that inserts items into the draft input. */
 export const CASCADE_ACTION_INSERT = 'addCascadeInput';
 /** Chat-panel action that submits the items as a user message in a new conversation. */
 export const CASCADE_ACTION_SUBMIT_NEW = 'sendCascadeInputNewConversation';
+
+/** Devin Desktop's chat action for inserting content blocks in the active composer. */
+const DEVIN_ACTION_INSERT = 'codeBlockMention';
+
+/**
+ * Build the modern Devin Desktop action for inserting plain prompt text into the focused composer.
+ * Boundary: the command expects one UTF-8 JSON content block per payload entry. This action only adds draft text.
+ * @param prompt Full workspace prompt. An empty string inserts no useful content.
+ * @returns JSON envelope accepted by `devin.sendChatActionMessage`.
+ */
+export function buildDevinIdeDraftArgument(prompt: string) {
+    const block = JSON.stringify({ type: 'text', text: prompt });
+    return buildChatActionJson(DEVIN_ACTION_INSERT, [Buffer.from(block, 'utf8')]);
+}
 
 /**
  * Command argument that places `message` in the cascade input without submitting.

@@ -10,6 +10,15 @@ import { t } from '../lib/i18n.js';
 
 export const LAST_AGENT_PREF_KEY = 'code-intent-inspector:last-app-agent';
 
+/** Offline actions. Only explicit preview displays a panel. Native launches report the attempt, never app receipt. */
+export interface FilePreview {
+    name: string;
+    draftAgents: readonly string[];
+    show: (text: string) => void;
+    /** False requests a clipboard fallback when the full draft cannot fit in a native link. */
+    openDraft: (text: string, agent: string, file: string) => boolean;
+}
+
 /**
  * Page-config fields the destination helpers read.
  *
@@ -20,6 +29,7 @@ export const LAST_AGENT_PREF_KEY = 'code-intent-inspector:last-app-agent';
 export interface AgentVisibilityConfig {
     enabledAgents?: unknown;
     defaultAgent?: unknown;
+    filePreview?: FilePreview;
 }
 
 /** Footer action registered from `agents.custom`. `title` is optional; the menu fills in generic copy. */
@@ -278,7 +288,8 @@ export function isAgentVisible(config: AgentVisibilityConfig | null | undefined,
  * Return the send destinations that should actually be offered on this page.
  *
  * Boundary: filters {@link configuredActions} through {@link isAgentVisible} — that is what makes a project configured
- * with only a custom client offer only that destination. Agents that ARE configured but currently unavailable (missing
+ * with only a custom client offer only that destination. File exports label only manual paste destinations,
+ * independently of app installation. Agents that ARE configured but currently unavailable (missing
  * binary) stay listed and are marked by the destination menu, because that state is actionable. The Copy button is not
  * in this list (it must never become the Enter target), so the dialog gates it with {@link isAgentVisible} directly.
  *
@@ -286,7 +297,32 @@ export function isAgentVisible(config: AgentVisibilityConfig | null | undefined,
  * @returns {Array<{ name: string, label: string, title: string, kind: string }>} Destinations to offer, in order.
  */
 export function visibleAgentActions(config: AgentVisibilityConfig | null | undefined) {
-    return configuredActions().filter((action) => isAgentVisible(config, action.name));
+    const actions = configuredActions().filter((action) => isAgentVisible(config, action.name));
+    const local = config?.filePreview;
+    if (!local)
+        return actions;
+    return actions.map(action => {
+        if (action.name === local.name)
+            return { ...action, title: action.label };
+        const draft = local.draftAgents.includes(action.name);
+        const label = draft ? action.label : t('agent.file.paste', { label: action.label });
+        return { ...action, label, title: t(draft ? 'agent.file.open' : 'agent.file.manual', { label: action.label }) };
+    });
+}
+
+/**
+ * Name the actual Enter action in the send button tooltip and accessible label.
+ * @param agent Selected destination ID. Unknown IDs fall back to their raw name.
+ * @param local File actions, omitted for the normal server-backed send.
+ * @returns Localized launch, copy, preview or send label.
+ */
+export function destinationTitle(agent: string, local?: FilePreview): string {
+    const label = agentLabel(agent);
+    if (!local)
+        return t('send.title', { label });
+    if (agent === local.name)
+        return label;
+    return t(local.draftAgents.includes(agent) ? 'agent.file.launch' : 'agent.file.copy', { label });
 }
 
 /**

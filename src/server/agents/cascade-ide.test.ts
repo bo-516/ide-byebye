@@ -26,6 +26,7 @@ import {
 } from './cascade-ide-bridge-host.js';
 import {
     buildChatActionJson,
+    buildDevinIdeDraftArgument,
     buildInsertMessageArgument,
     buildSubmitMessageArgument,
     encodeCascadeInputRequest,
@@ -65,6 +66,14 @@ test('buildInsertMessageArgument embeds the prompt as a text item', () => {
     assert.equal(submit.actionType, 'sendCascadeInputNewConversation');
 });
 
+test('Devin IDE drafts encode one UTF-8 text block in the modern chat action', () => {
+    const prompt = '更新按钮 & 按钮标题\n保留换行🙂';
+    const envelope = JSON.parse(buildDevinIdeDraftArgument(prompt));
+    assert.equal(envelope.actionType, 'codeBlockMention');
+    assert.equal(envelope.payload.length, 1);
+    assert.deepEqual(JSON.parse(Buffer.from(envelope.payload[0], 'base64').toString('utf8')), { type: 'text', text: prompt });
+});
+
 test('resolveCascadeIdeCommandCandidates prefers config.command then PATH name then app bundle', () => {
     assert.deepEqual(resolveCascadeIdeCommandCandidates(DEVIN_IDE_SPEC, { command: '/opt/devin-desktop' }), ['/opt/devin-desktop']);
     assert.deepEqual(resolveCascadeIdeCommandCandidates(DEVIN_IDE_SPEC, {}, { platform: 'darwin' }), [
@@ -99,7 +108,7 @@ test('cascadeIdeMissingMessage names the probed binary and the install hint', ()
 
 test('bridge paths stay under the product data dir; extension dir carries the version suffix', () => {
     const paths = cascadeIdeBridgePaths(DEVIN_IDE_SPEC, '/home/u');
-    assert.equal(paths.root, path.join('/home/u', '.devin', 'ide-byebye-bridge'));
+    assert.equal(paths.root, path.join('/home/u', '.devin', 'ide-byebye-devin-bridge'));
     assert.equal(paths.requests, path.join(paths.root, 'requests'));
     assert.equal(
         cascadeIdeBridgeExtensionDir(DEVIN_IDE_SPEC, '/home/u'),
@@ -127,13 +136,13 @@ test('writeCascadeIdeBridgeRequest stores the pre-encoded argument and readCasca
     const file = writeCascadeIdeBridgeRequest(DEVIN_IDE_SPEC, {
         id: 'request-1234',
         workspacePath: '/repo',
-        argument: buildInsertMessageArgument('hello'),
+        argument: buildDevinIdeDraftArgument('hello'),
         home,
     });
     const body = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(body.id, 'request-1234');
     assert.equal(body.workspacePath, path.resolve('/repo'));
-    assert.equal(JSON.parse(body.argument).actionType, 'addCascadeInput');
+    assert.equal(JSON.parse(body.argument).actionType, 'codeBlockMention');
     assert.equal(readCascadeIdeBridgeAck(DEVIN_IDE_SPEC, 'request-1234', home), null);
     fs.mkdirSync(cascadeIdeBridgePaths(DEVIN_IDE_SPEC, home).acks, { recursive: true });
     fs.writeFileSync(path.join(cascadeIdeBridgePaths(DEVIN_IDE_SPEC, home).acks, 'request-1234.json'), JSON.stringify({ id: 'request-1234', ok: true }));
@@ -142,12 +151,13 @@ test('writeCascadeIdeBridgeRequest stores the pre-encoded argument and readCasca
 
 test('bridge extension source embeds the spec bridge root and command probe order', () => {
     const devin = buildCascadeIdeBridgeExtensionSource(DEVIN_IDE_SPEC);
-    assert.match(devin, /"\.devin", "ide-byebye-bridge"/);
-    assert.match(devin, /\["devin\.sendChatActionMessage","windsurf\.sendChatActionMessage"\]/);
-    assert.match(devin, /vscode\.Cascade/);
+    assert.match(devin, /"\.devin", "ide-byebye-devin-bridge"/);
+    assert.match(devin, /\["devin\.sendChatActionMessage"\]/);
+    assert.match(devin, /DEVIN_COMPOSER = true;[\s\S]*if \(DEVIN_COMPOSER && !vscode\.window\.state\.focused\)\s+return;/);
     const windsurf = buildCascadeIdeBridgeExtensionSource(WINDSURF_IDE_SPEC);
     assert.match(windsurf, /"\.windsurf", "ide-byebye-bridge"/);
     assert.match(windsurf, /\["windsurf\.sendChatActionMessage","devin\.sendChatActionMessage"\]/);
+    assert.match(windsurf, /DEVIN_COMPOSER = false;/);
     const pkg = JSON.parse(buildCascadeIdeBridgeExtensionPackage(DEVIN_IDE_SPEC));
     assert.equal(pkg.name, 'ide-byebye-cascade-bridge');
     assert.match(pkg.description, /Devin/);

@@ -139,6 +139,31 @@ export default await angularProxy();
 - 想附带交互录制：`npm i -D @rrweb/record @rrweb/replay`，再设 `recording: true`。
 - Node 需要 `^20.19.0` 或 `>=22.12.0`。
 
+## 双击打开本地 HTML
+
+把这一行放在页面内容之后、Vue 挂载之前。联网即可用，离线时把脚本下载到 HTML 同目录并改用 `./standalone.js`。
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/ide-byebye@latest/dist/standalone.js"></script>
+```
+
+按住 ⌘ 或 Ctrl 点击元素。默认浅色，首次发送目标为 Codex App。可用 `data-theme="auto"`、`data-locale="zh"`、`data-agent="claude-app"` 调整。脚本只在 `file://` 下启动。普通 HTML 使用绝对文件路径和元素选择器。
+
+需要精确行号时，将脚本移到 `<head>`，把自己编写的页面内容放进下面的模板。紧随模板的内联脚本要以 `IdeByebye.mount()` 开头。
+
+```html
+<body>
+  <script type="text/html" data-insp-template>
+    <main id="app">
+      <button>OK</button>
+    </main>
+  </script>
+  <script>IdeByebye.mount()</script>
+</body>
+```
+
+刷新会按当前模板重新计算行号。浏览器无法提供内联调用位置时，自动使用元素路径。请把应用脚本放在模板之外，Vue 应在 `mount()` 之后启动。循环项请加 `:data-insp-item="row.id"`。使用稳定、公开、唯一的键，限 1 至 64 位英文字母、数字、下划线和连字符。键会随提示词发送。
+
 ## 使用
 
 1. **选取**：按住 ⌘（Windows / Linux 上是 Ctrl）点击元素，或按 `Alt+Shift+I`。
@@ -163,7 +188,7 @@ export default await angularProxy();
 | Devin CLI | 开启 | Terminal，直接提交 | ✓ 恢复该会话 |
 | Antigravity IDE | 开启 | agent 输入框，预填 | 实验性 |
 | Antigravity | 开启 | 桌面版输入框，预填 | — |
-| Devin Desktop | 需开启 | Cascade 输入框，预填 | — |
+| Devin Desktop | 需开启 | 默认预填 Agents view 的新草稿，可选 [IDE view 输入框](./CONFIGURATION.zh-CN.md#agentsdevinide) | — |
 | Windsurf | 需开启 | Cascade 输入框，预填 | — |
 | 你自己的客户端 | 需开启 | 经 `postMessage` 或 HTTP 送进已在运行的 app | — |
 

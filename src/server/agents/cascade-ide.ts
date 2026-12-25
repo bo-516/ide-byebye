@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { resolveFirstCommand, writeLaunchFiles } from './launch-files.js';
 import { quoteWindowsCmdArg } from './opener.js';
 import { deliverCascadeIdePrompt } from './cascade-ide-bridge.js';
-import { buildInsertMessageArgument, buildSubmitMessageArgument } from './cascade-ide-proto.js';
+import { buildDevinIdeDraftArgument, buildInsertMessageArgument, buildSubmitMessageArgument } from './cascade-ide-proto.js';
 import {
     buildCascadeIdeLauncherFile,
     cascadeIdeMissingMessage,
@@ -101,9 +101,8 @@ type CascadeIdeRequest = Parameters<typeof prepareWorkspacePrompt>[0] & { id: st
  *
  * Boundary: registered only when its `agents.<key>` entry is `true` or an options object (`buildRegistry`
  * does not default it on). The CLI opens the project folder; a local bridge extension then executes
- * `<prefix>.sendChatActionMessage` — `addCascadeInput` places the prompt in the composer without
- * submitting (default), `sendCascadeInputNewConversation` submits a new conversation when
- * `config.submit` is true. `openCommand` / `openArgs` are ignored. Availability requires a working CLI.
+ * `<prefix>.sendChatActionMessage` after the window opens. Devin adds a text block to the active composer.
+ * Windsurf uses the legacy insert or submit action. Availability requires a working CLI.
  *
  * @param {CascadeIdeSpec} spec Product spec.
  * @param {Record<string, unknown>} config IDE adapter options from plugin config.
@@ -140,7 +139,7 @@ export function createCascadeIdeAdapter(spec: CascadeIdeSpec, config: Record<str
                     throw new Error(cascadeIdeMissingMessage(spec, config));
                 const cwd = resolveCascadeIdeProjectRoot(config, context);
                 const { prompt } = prepareWorkspacePrompt(request, context, cwd);
-                const submit = config.submit === true;
+                const submit = !spec.composer && config.submit === true;
                 // The launcher only opens the folder; the prompt file is the record of what went into the
                 // chat input. The encoded argument travels through the bridge request, not the shell.
                 const { launchPath, promptPath } = writeLaunchFiles({
@@ -161,14 +160,14 @@ export function createCascadeIdeAdapter(spec: CascadeIdeSpec, config: Record<str
                 await deliverCascadeIdePrompt(spec, {
                     id: request.id,
                     workspacePath: cwd,
-                    argument: submit ? buildSubmitMessageArgument(prompt) : buildInsertMessageArgument(prompt),
+                    argument: spec.composer ? buildDevinIdeDraftArgument(prompt) : (submit ? buildSubmitMessageArgument(prompt) : buildInsertMessageArgument(prompt)),
                     openWorkspace: () => runLauncher(spec, launchPath),
                 });
                 const completed = {
                     type: 'completed',
                     text: submit
                         ? `${spec.displayName} opened and submitted the prompt to a new conversation`
-                        : `${spec.displayName} opened with the prompt in the chat input`,
+                        : `Dispatched the draft to ${spec.displayName}'s chat input`,
                 };
                 events.push(completed);
                 context.emit(completed);
@@ -177,7 +176,7 @@ export function createCascadeIdeAdapter(spec: CascadeIdeSpec, config: Record<str
                     agent: spec.adapterId,
                     requestId: request.id,
                     events,
-                    output: `Opened ${spec.displayName} with the generated prompt${submit ? ' submitted to a new conversation' : ' in the chat input'} (${promptPath}).`,
+                    output: submit ? `Opened ${spec.displayName} and submitted the generated prompt (${promptPath}).` : `${completed.text} (${promptPath}).`,
                     writtenPromptPath: promptPath,
                 };
             }

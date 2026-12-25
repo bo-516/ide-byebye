@@ -4,7 +4,7 @@
  * Boundary: requires the tokens, icon masks, and shell reset; used alone the thumbnails lose their surfaces and the
  * close glyphs paint as empty boxes. Preview rows are flex items of the dialog body, so screenshot, recording, and
  * style attachments line up in one wrapping row. Remove buttons reveal on hover/focus only where hover exists, so
- * touch users always see them.
+ * touch users always see them. The offline reference field follows the visibility of the screenshot strip.
  * @type {string} CSS fragment composed into the shadow-root stylesheet in its original cascade order.
  */
 export const PREVIEWS_STYLE = `
@@ -14,7 +14,29 @@ export const PREVIEWS_STYLE = `
   gap: 8px;
   min-width: 0;
 }
-.cii-screenshot-preview[hidden] { display: none; }
+.cii-screenshot-preview[hidden],
+.cii-screenshot-preview[hidden] + .cii-download-folder { display: none; }
+.cii-download-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  flex: 1 0 100%;
+  color: var(--cii-text-muted);
+  font-size: 12px;
+}
+.cii-download-folder input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font: inherit;
+  background: var(--cii-field);
+  color: var(--cii-text);
+  border: 1px solid var(--cii-field-line);
+  border-radius: 6px;
+}
+.cii-download-folder input:focus { outline: 1px solid var(--cii-accent); }
+.cii-download-folder small { flex-basis: 100%; font-size: 12px; line-height: 1.45; }
 .cii-screenshot-thumb {
   position: relative;
   width: 96px;

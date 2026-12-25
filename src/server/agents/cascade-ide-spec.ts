@@ -19,7 +19,7 @@ export interface CascadeIdeSpec {
     displayName: string;
     /** Per-user app data directory under `~` (`'.devin'`, `'.windsurf'`). */
     dataDirName: string;
-    /** Bridge directory name under the data dir (`ide-byebye-bridge`). */
+    /** Product's bridge directory under the data dir. A new protocol uses a separate directory from older watchers. */
     bridgeDirName: string;
     /** Installed extension folder under `<dataDir>/extensions` (includes the version suffix). */
     extensionDirName: string;
@@ -40,25 +40,28 @@ export interface CascadeIdeSpec {
     extensionsDirMarker: string;
     /** `sendChatActionMessage` command ids in probe order (the app prefix first). */
     commandIds: string[];
+    /** Devin uses its current text-block composer protocol. Absent selects the legacy Cascade actions. */
+    composer?: 'devin';
     /** Launcher file tag so devin-ide / windsurf-ide launchers are distinguishable in `launches/`. */
     launchTag: string;
     /** Install hint for `isAvailable` errors. */
     installHint: string;
 }
 
-/** Devin Desktop (the merged Windsurf product). */
+/** Devin Desktop IDE view. Its own bridge directory isolates requests from old extensions still in memory. */
 export const DEVIN_IDE_SPEC: CascadeIdeSpec = {
     adapterId: 'devin-ide',
     displayName: 'Devin',
     dataDirName: '.devin',
-    bridgeDirName: 'ide-byebye-bridge',
+    bridgeDirName: 'ide-byebye-devin-bridge',
     extensionDirName: 'local.ide-byebye-cascade-bridge-0.1.0',
     extensionName: 'ide-byebye-cascade-bridge',
     defaultCommand: 'devin-desktop',
     darwinAppCli: '/Applications/Devin.app/Contents/Resources/app/bin/devin-desktop',
     helperMarker: 'Devin Helper (Plugin)',
     extensionsDirMarker: '/.devin/extensions',
-    commandIds: ['devin.sendChatActionMessage', 'windsurf.sendChatActionMessage'],
+    commandIds: ['devin.sendChatActionMessage'],
+    composer: 'devin',
     launchTag: 'devin-ide',
     installHint: 'Install Devin Desktop and ensure `devin-desktop` is on PATH (Shell Command from the app menu).',
 };

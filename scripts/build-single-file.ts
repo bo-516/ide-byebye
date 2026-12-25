@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'rolldown';
+import { buildStandalone } from './standalone/build.js';
 import { ANGULAR_BOOTSTRAP_SCRIPT, buildAngularBootstrapScript } from '../src/server/angular/bootstrap-script.js';
 import { createCssTemplateMinifyPlugin } from './client-css-minifier.js';
 
@@ -201,7 +202,7 @@ async function writeAngularBootstrap() {
 }
 
 /**
- * Build the copy-friendly one-file inspector plugin.
+ * Build the plugin, its browser client, and the standalone HTML distribution.
  *
  * Boundary: this command writes generated artifacts under `dist` and removes the deprecated root-level `client.js`.
  * If any build step fails, temporary files are still cleaned up and the process exits non-zero through the caller's
@@ -219,6 +220,7 @@ async function buildSingleFile() {
         const entry = await writeSingleFileEntry(clientCode);
         await buildPluginBundle(entry);
         await writeAngularBootstrap();
+        await buildStandalone(ROOT_DIR, CLIENT_CSS_TEMPLATE_MODULES);
     }
     finally {
         await removeIfExists(SINGLE_FILE_ENTRY);

@@ -70,6 +70,15 @@ const STRINGS: Record<string, { zh: string; en: string }> = {
     },
 
     // --- screenshots ---
+    'screenshot.folder': { zh: '截图引用目录', en: 'Screenshot reference folder' },
+    'screenshot.downloadHint': {
+        zh: '发送、预览或复制时，浏览器会下载截图。请将引用目录与浏览器下载位置保持一致。',
+        en: 'Send, Preview or Copy downloads screenshots. Match the reference folder to your browser’s download location.',
+    },
+    'screenshot.invalidFolder': {
+        zh: '请输入下载目录的绝对路径，或清空以恢复默认值。',
+        en: 'Enter an absolute download folder path or clear the field to restore the default.',
+    },
     'screenshot.settings.title': { zh: '截图设置', en: 'Screenshot settings' },
     'screenshot.choice.none': { zh: '不截图', en: 'No screenshot' },
     'screenshot.scope.selection': { zh: '区域截图', en: 'Region screenshot' },
@@ -287,10 +296,11 @@ function interpolate(template: string, params?: Record<string, unknown> | null):
  *
  * @param {string} key Stable dotted translation id.
  * @param {Record<string, unknown>} [params] Optional interpolation values.
+ * @param catalog Optional host translations. Omit to use the inspector catalog. A missing key renders its id.
  * @returns {string} Localized, interpolated copy.
  */
-export function t(key: string, params?: Record<string, unknown> | null): string {
-    const entry = STRINGS[key];
+export function t(key: string, params?: Record<string, unknown> | null, catalog = STRINGS): string {
+    const entry = catalog[key];
     if (!entry)
         return interpolate(key, params);
     const locale = getLocale();

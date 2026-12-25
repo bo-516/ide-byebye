@@ -13,7 +13,7 @@ export function agentRowTitle(row: Pick<AgentMenuRow, 'label' | 'title' | 'confi
     if (!row.configured)
         return t('agent.notEnabledInConfig', { label: row.label });
     if (row.unavailable)
-        return row.reason || t('agent.currentlyUnavailable', { label: row.label });
+        return row.reason ? t(row.reason) : t('agent.currentlyUnavailable', { label: row.label });
     return row.title;
 }
 

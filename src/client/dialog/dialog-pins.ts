@@ -1,4 +1,4 @@
-import { INSP_PATH_ATTR } from '../../shared/constants.js';
+import { refreshFileDraft, restoredTarget } from './dialog-restore.js';
 import { pickedLocation } from './dialog-render-chain.js';
 import { anchorFromElement, loadLastAgent, sourceReferenceLabel } from './dialog-utils.js';
 import { DialogSend } from './dialog-send.js';
@@ -99,9 +99,9 @@ export abstract class DialogPins extends DialogSend {
     /**
      * Rebuild a fresh dialog from a persisted draft after a full page reload.
      *
-     * Boundary: re-resolves the selected element from its `data-insp-path` (it may be a new node after an SPA re-render);
+     * Boundary: re-resolves the selected element from its `data-insp-path` (including the original list instance after a reorder);
      * when the element is gone the dialog still opens for text-only editing and selection-scoped screenshots simply fail
-     * gracefully. Attachments are not restored on a cold path — they are preserved only across same-session navigation.
+     * gracefully. Cold file previews start without selected screenshots so restoring a draft cannot trigger downloads.
      *
      * @param {PinnedDraft} draft Pinned draft from `buildColdDraft`.
      * @returns {void}
@@ -110,10 +110,12 @@ export abstract class DialogPins extends DialogSend {
         if (this.backdrop)
             this.close();
         this.selection = draft.selection ?? null;
-        this.selectedElement = this.resolveSelector(draft.selector);
+        this.selectedElement = restoredTarget(document, draft.selector, this.selection, !!this.config.filePreview);
+        if (this.config.filePreview)
+            refreshFileDraft(draft, document, this.selectedElement);
         this.screenshotElement = this.selectedElement;
         this.anchor = draft.anchor ?? anchorFromElement(this.selectedElement);
-        this.screenshots.reset();
+        this.screenshots.reset(!this.config.fileDownloads);
         this.recordings.reset();
         this.references.reset();
         this.styles.reset();
@@ -158,25 +160,5 @@ export abstract class DialogPins extends DialogSend {
     restorePinnedIfAny() {
         if (this.pin.hasDraft())
             this.pin.showOrb();
-    }
-
-    /**
-     * Re-resolve the selected page element from a stored `data-insp-path` value.
-     *
-     * Boundary: the original node reference is invalid after a reload, so the element is looked up fresh by attribute.
-     * Returns null when no current node matches, which the dialog handles by degrading to text-only/viewport capture.
-     *
-     * @param {string | null | undefined} inspPath Stored `data-insp-path` selector value.
-     * @returns {Element | null} The matching current element, or null.
-     */
-    resolveSelector(inspPath?: string | null): Element | null {
-        if (!inspPath)
-            return null;
-        try {
-            return document.querySelector(`[${INSP_PATH_ATTR}="${String(inspPath).replace(/["\\]/g, '\\$&')}"]`);
-        }
-        catch {
-            return null;
-        }
     }
 }

@@ -37,8 +37,9 @@ export class Overlay {
     painted = '';
     /**
      * @param {Node} parent Shadow root (or any node) that hosts the highlight. Must implement `appendChild`.
+     * @param fullPath Show the absolute location for a standalone file. Hosted previews default to the basename.
      */
-    constructor(parent: Node) {
+    constructor(parent: Node, private readonly fullPath = false) {
         const loc = span('cii-label-loc');
         this.box = document.createElement('div');
         this.box.className = 'cii-overlay';
@@ -55,14 +56,14 @@ export class Overlay {
         parent.appendChild(this.label);
     }
     /**
-     * Highlight an element that maps to source.
+     * Highlight a mapped element, keeping the full path for a movable local document.
      *
      * @param {Element} el Hovered element. Its `data-insp-path` (or Angular / component-tree location) fills the tag.
      * @returns {void}
      */
     showFor(el: Element): void {
         const parsed = parseInspPathLite(inspPathOf(el));
-        this.paint(el, false, basename(parsed.file), formatLineColumn(parsed.line, parsed.column));
+        this.paint(el, false, this.fullPath ? parsed.file : basename(parsed.file), formatLineColumn(parsed.line, parsed.column));
     }
     /**
      * Highlight an element that has no source mapping.

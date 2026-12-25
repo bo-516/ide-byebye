@@ -13,7 +13,8 @@ export const THEME_ATTR = 'data-cii-theme';
  * OS in dark mode.
  *
  * Boundary: declarations only (no selector), so it must be embedded inside a rule block; it overrides the light
- * values on `:host` key by key, so every token here needs a light counterpart there.
+ * values on `:host` key by key, so every token here needs a light counterpart there. The scrollbar
+ * track stays clear so the raised menu surface continues to its edge.
  * @type {string} CSS declarations.
  */
 export const DARK_TOKENS = `
@@ -27,6 +28,9 @@ export const DARK_TOKENS = `
   --cii-line: rgba(255, 255, 255, 0.08);
   --cii-line-strong: rgba(255, 255, 255, 0.15);
   --cii-line-bold: rgba(255, 255, 255, 0.22);
+  --cii-scroll-track: transparent;
+  --cii-scroll-thumb: rgba(255, 255, 255, 0.23);
+  --cii-scroll-thumb-hover: rgba(255, 255, 255, 0.42);
 
   --cii-field: #151518;
   --cii-field-line: rgba(255, 255, 255, 0.09);
@@ -96,7 +100,8 @@ export const DARK_TOKENS = `
  * while the OS `prefers-color-scheme` is dark.
  *
  * The `--cii-field*` group is the well a user types into (fill, then resting, hover, and focus borders, then the focus
- * shadow). It is white and outlined in the light theme but sunken below the panel in the dark one, so it cannot reuse
+ * shadow). The `--cii-scroll-*` group pairs a clear track with idle and hovered thumb colors.
+ * The field is white and outlined in the light theme but sunken below the panel in the dark one, so it cannot reuse
  * a surface token. Focus stays neutral, like the ink Send button and gray chips around it: a firmer edge plus a soft
  * lift in the light theme, a deeper inset in the dark one. An accent ring would be the loudest thing in the panel.
  *
@@ -127,6 +132,9 @@ export const TOKENS_STYLE = `
   --cii-line: rgba(22, 22, 30, 0.08);
   --cii-line-strong: rgba(22, 22, 30, 0.15);
   --cii-line-bold: rgba(22, 22, 30, 0.22);
+  --cii-scroll-track: transparent;
+  --cii-scroll-thumb: rgba(22, 22, 30, 0.20);
+  --cii-scroll-thumb-hover: rgba(22, 22, 30, 0.38);
 
   --cii-field: #ffffff;
   --cii-field-line: rgba(22, 22, 30, 0.14);
@@ -199,3 +207,29 @@ export const TOKENS_STYLE = `
   :host([${THEME_ATTR}="auto"]) > * { color-scheme: dark; }
 }
 `;
+
+/** Dark paper and ink for an explicit dark theme or an opted-in system theme. */
+const DARK_PRINT_TOKENS = `
+  --cii-paper: #1c1d1b; --cii-print-text: #f4f2e9; --cii-print-muted: #b4b4ac;
+  --cii-print-rule: #393a37; --cii-print-quiet: #31322e; --cii-print-inverse: #191a18;
+  --cii-paper-scrim: rgba(0,0,0,.6);
+`;
+
+/**
+ * Keep the standalone gallery and preview light unless their document root selects a theme.
+ * Boundary: only the demo imports these rules. Print pigments stay fixed across themes.
+ * @type {string} CSS for the standalone page and preview host.
+ */
+export const PRINT_STYLE = `
+:root {
+  --cii-paper: #faf9f6; --cii-print-text: #1a1b19; --cii-print-muted: #6a6b65;
+  --cii-print-rule: #e4e3dc; --cii-print-quiet: #efeee9; --cii-print-inverse: #fffefa;
+  --cii-paper-scrim: rgba(20,20,17,.42);
+  --cii-pigment-black: #191b1a; --cii-pigment-cream: #f8edcd; --cii-pigment-red: #fa492d;
+  --cii-pigment-pink: #f5b7d0; --cii-pigment-lemon: #ffe14f; --cii-pigment-green: #006948;
+  --cii-pigment-lime: #d6ed73; --cii-pigment-blue: #224ac8; --cii-pigment-sky: #aecff4;
+}
+:root[${THEME_ATTR}="dark"] {${DARK_PRINT_TOKENS}}
+@media (prefers-color-scheme: dark) {
+  :root[${THEME_ATTR}="auto"] {${DARK_PRINT_TOKENS}}
+}`;

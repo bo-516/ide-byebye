@@ -50,6 +50,7 @@ export abstract class DialogSend extends DialogClipboard {
      *
      * Boundary: screenshot capture can reject if the originally selected element disappeared; extra code references are
      * paired with their positions in the serialized text so the server can render them for the receiving workspace.
+     * Offline previews request browser downloads for selected screenshots only. Discard late captures after close.
      *
      * @param {string} agent App agent selected by the user.
      * @returns {Promise<Record<string, unknown>>} JSON payload for the send endpoint.
@@ -67,7 +68,14 @@ export abstract class DialogSend extends DialogClipboard {
         };
         if (references.length > 0)
             payload.references = references;
+        const dialog = this.dialogEl;
         const screenshots = await this.screenshots.buildPayloadScreenshots();
+        if (this.config.fileDownloads) {
+            if (!dialog || dialog !== this.dialogEl)
+                throw new Error(t('screenshot.error.elementGone'));
+            payload.screenshotPaths = this.config.fileDownloads.references(screenshots ?? []);
+            return payload;
+        }
         if (screenshots)
             payload.screenshots = screenshots;
         const recordings = await this.recordings.buildPayloadRecordings();
@@ -235,7 +243,7 @@ export abstract class DialogSend extends DialogClipboard {
         if (unavailable) {
             this.setState('failed');
             this.showError(`${t('agent.unavailable', { label: agentLabel(agent) })}\n` +
-                (unavailable.reason ?? t('agent.checkSetup')));
+                t(unavailable.reason ?? 'agent.checkSetup'));
             return;
         }
         // Only app agents drive the Enter-key default; clipboard is an auxiliary action that must not hijack it.
@@ -295,9 +303,7 @@ export abstract class DialogSend extends DialogClipboard {
         }
         if (this.sessions?.handleSendError(result))
             return;
-        this.showError(result.error ??
-            unavailableReason ??
-            t('agent.failedHandle', { label: agentLabel(result.agent) }));
+        this.showError(t(result.error ?? unavailableReason ?? 'agent.failedHandle', { label: agentLabel(result.agent) }));
     }
     /**
      * Hand a custom client's prompt to the window embedding this page.

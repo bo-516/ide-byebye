@@ -79,6 +79,10 @@ export const CLIENT_CONFIG_GLOBAL = '__CODE_INTENT_INSPECTOR__';
 export const PLUGIN_NODE_ATTR = 'data-intent-inspector-ui';
 /** The attribute the built-in stamper writes and the picker reads back. */
 export const INSP_PATH_ATTR = 'data-insp-path';
+/** Optional public list key for distinguishing rendered instances of one template in a prompt. */
+export const INSP_ITEM_ATTR = 'data-insp-item';
+/** Stable in-memory slot for a local template node when source lines move. */
+export const INSP_ORIGIN_ATTR = 'data-insp-origin';
 /**
  * Most entries a portal selection's `renderChain` carries: the picked element's own location plus its mount points,
  * innermost first, one per file.
@@ -170,3 +174,13 @@ export const ALL_AGENT_NAMES = [
  * @type {string[]} Agent ids, in no particular order (the menu keeps catalog order).
  */
 export const DEFAULT_PINNED_AGENTS = ['codex-app', 'claude-app', 'antigravity'];
+
+/** Stable Devin Desktop errors shared by the bridge, server response, and UI translations. */
+export const DEVIN_DESKTOP_ERRORS = {
+    view: 'Set agents.devinIde.view to "agents" or "ide".',
+    submit: 'Devin Desktop handoffs leave a draft. Set agents.devinIde.submit to false or use Devin CLI to submit directly.',
+    panel: 'Devin Desktop does not expose the IDE chat panel.',
+    focus: 'Devin Desktop did not focus the IDE chat composer in time.',
+    command: 'Devin Desktop does not expose the IDE chat action command.',
+    draftLink: 'The Devin Desktop draft link is too long. Use the saved request file.',
+} as const;
